@@ -47,4 +47,4 @@ Le projet ne contient pas encore de suite de tests métier. Les contrôles réal
 - les erreurs d’espacement Git avec `git diff --check` ;
 - le démarrage du serveur PHP et le rendu HTTP de la page de connexion.
 
-Une recette avec une copie anonymisée de la base reste nécessaire avant fusion dans `main`.
+Avant une mise en service, exécuter les parcours sur la préproduction avec des données fictives et consigner le résultat dans la [recette de mise en service](RECETTE_ASSOCIATION.md).

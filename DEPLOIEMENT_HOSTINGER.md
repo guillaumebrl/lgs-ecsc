@@ -6,17 +6,7 @@ Cette application utilise PHP et MySQL et ne requiert pas de serveur Node.js per
 
 ## 2. Préparer le dépôt Git
 
-Depuis la racine du dépôt local :
-
-```bash
-git add school-app
-git commit -m "Ajoute l'application de gestion scolaire"
-git branch -M main
-git remote add origin URL_DE_VOTRE_DEPOT
-git push -u origin main
-```
-
-Ne commitez jamais le fichier `school-app/.env`. Il contient les mots de passe et secrets de production.
+L’application occupe la racine du dépôt. Déployez un commit identifié. Conservez `.env`, les sauvegardes et les fichiers contenant des données scolaires en dehors de Git.
 
 ## 3. Créer le site et la base dans hPanel
 
@@ -45,11 +35,11 @@ cd /home/VOTRE_COMPTE/domains/VOTRE_DOMAINE
 git clone URL_DE_VOTRE_DEPOT school-app-source
 ```
 
-Configurez ensuite le document root sur `school-app-source/school-app/public`, ou copiez/déployez ce sous-projet dans la structure attendue par le domaine. Les chemins exacts varient selon l'offre et le domaine ; utilisez ceux affichés dans le gestionnaire de fichiers Hostinger.
+Configurez la racine web sur `school-app-source/public` si l’offre le permet. Pour un déploiement à la racine de `public_html`, appliquez les protections et les vérifications décrites dans la méthode A.
 
 ## 5. Créer le fichier `.env`
 
-Créez `school-app/.env` à partir de `.env.example`, sans le placer dans `public` :
+Créez `.env` à la racine du projet à partir de `.env.example`, sans le placer dans `public` :
 
 ```dotenv
 APP_NAME="lgs-ecsc"
@@ -71,7 +61,7 @@ Générez `APP_KEY` avec un gestionnaire de mots de passe ou une source aléatoi
 - Le serveur web doit pouvoir lire `app`, `database` et `.env`.
 - Le dossier `storage` doit être inscriptible par PHP.
 - `.env` ne doit jamais être accessible depuis le Web.
-- Le document root doit impérativement être le dossier `public`.
+- Privilégiez `public/` comme racine web. Pour la méthode A, vérifiez que le serveur applique le `.htaccess` racine avant d’y placer une configuration ou des données sensibles.
 
 En général, utilisez des permissions restrictives : dossiers `755`, fichiers `644` et `.env` `600` ou `640` si l'environnement le permet. N'utilisez pas `777`.
 
@@ -92,7 +82,9 @@ cd /home/VOTRE_COMPTE/domains/VOTRE_DOMAINE/school-app-source
 git pull --ff-only origin main
 ```
 
-Sauvegardez toujours la base et les documents avant une mise à jour. Les évolutions de schéma devront être fournies sous forme de migrations versionnées ; ne réexécutez pas aveuglément des scripts destructifs.
+Sauvegardez la base et les documents avant chaque mise à jour. Pour une installation neuve, `public/install.php` initialise la base avec `database/schema.sql`. Le fichier `database/schema-production.sql` est une référence de la structure exportée. Pour une mise à niveau, vérifiez les migrations déjà appliquées sur l’instance puis répétez la mise à niveau sur une copie de test.
+
+Les sections de mise à jour ci-dessous retracent les versions précédentes. Certains anciens fichiers de migration se trouvent dans l’historique Git. Le chemin de mise à niveau dépend de la version de départ.
 
 ### Mise à jour 002 — Familles et responsables légaux
 
@@ -178,7 +170,7 @@ Cette migration renumérote les niveaux de chaque année scolaire à partir de 1
 
 Cette mise à jour ne nécessite aucune migration SQL. Téléversez et extrayez l’archive complète en remplaçant les fichiers existants. Le dossier `vendor` doit impérativement être copié : il contient le moteur PDF Dompdf déjà installé, il n'est donc pas nécessaire d'exécuter Composer sur Hostinger.
 
-Vérifiez que le site utilise PHP 8.1 ou une version plus récente avec les extensions DOM, Iconv et Mbstring activées. Les boutons **Télécharger le PDF** génèrent désormais directement les bulletins et relevés de notes individuels ou par classe, sans passer par la fenêtre d'impression du navigateur.
+Vérifiez que le site utilise PHP 8.2 au minimum pour le lot de dépendances actuel avec les extensions DOM, Iconv et Mbstring activées. Les boutons **Télécharger le PDF** génèrent désormais directement les bulletins et relevés de notes individuels ou par classe, sans passer par la fenêtre d'impression du navigateur.
 
 ### Mise à jour Association — membres et échanges administratifs
 
@@ -186,7 +178,7 @@ Vérifiez que le site utilise PHP 8.1 ou une version plus récente avec les exte
 2. Dans phpMyAdmin, sélectionnez la base de l'application et importez une seule fois `database/migrations/2026_10_17_association_foundation.sql`.
    Si vous migrez les données de l'ancien Annuaire, importez ensuite `database/archive/2026_10_17_annuaire_data.sql` (déjà exécuté en production : ne pas relancer après la mise à jour 013). Ce second script est idempotent et a été testé sur une copie du dump `u738017606_LGSECSC_V4-2.sql`.
 3. Extrayez ensuite l'archive de livraison à la racine de `public_html` en remplaçant les fichiers existants, sans remplacer le fichier `.env` de production.
-4. Vérifiez que PHP 8.1 ou plus récent est actif avec les extensions DOM, Fileinfo, GD, Iconv, Mbstring, XML et Zip. Le dossier `vendor` de l'archive contient PhpSpreadsheet.
+4. Vérifiez que PHP 8.2 au minimum est actif avec les extensions DOM, Fileinfo, GD, Iconv, Mbstring, XML et Zip. Le dossier `vendor` de l'archive contient PhpSpreadsheet.
 5. Donnez à `storage` des droits d'écriture pour PHP, sans rendre son contenu public.
 6. Connectez-vous avec un compte administrateur, ouvrez **Association**, puis **Échanges administratifs**.
 
@@ -214,7 +206,7 @@ Prérequis : la base a déjà reçu `2026_10_17_association_foundation.sql` (c'e
 
 Envois officiels par courriel (facultatif) : ajoutez au `.env` les paramètres SMTP de la boîte de l'établissement (sur Hostinger : `MAIL_HOST=smtp.hostinger.com`, `MAIL_PORT=465`, `MAIL_ENCRYPTION=ssl`, `MAIL_USERNAME` et `MAIL_PASSWORD` de la boîte, `MAIL_FROM_ADDRESS`). Pour conserver une copie dans « Éléments envoyés », ajoutez `MAIL_SENT_COPY_ENABLED=true` et `MAIL_IMAP_HOST=imap.hostinger.com`. Sans ces paramètres, les registres restent téléchargeables et peuvent être envoyés manuellement.
 
-Les fichiers importés sont conservés dans `storage/exchanges` le temps du traitement : ils sont supprimés après une application réussie, et au plus tard 7 jours après le téléversement.
+Les fichiers importés sont stockés dans `storage/exchanges`. Les sources sont supprimées après application réussie. La purge des imports anciens se déclenche à l’ouverture du module Échanges administratifs et vise les imports de plus de sept jours.
 
 ### Mise à jour 014 — Nettoyage différé (après recette)
 
@@ -227,9 +219,11 @@ Après la recette complète de la version 013 et quelques semaines de fonctionne
 - Les rôles ne peuvent pas ouvrir des pages interdites par URL directe.
 - Création d'une évaluation et sauvegarde de notes réussies.
 - Mode conseil et validation fonctionnels.
-- Impression d'un bulletin et d'un relevé au format A4 réussie.
+- Téléchargement et ouverture des PDF A4 pour un bulletin, un relevé et un lot de classe. Vérifiez le contenu et la pagination.
 - Sauvegarde Hostinger activée et restauration testée.
 - Fuseau horaire PHP configuré sur `Europe/Paris` si nécessaire.
+
+Consignez les résultats dans le [PV de recette](docs/RECETTE_ASSOCIATION.md#procès-verbal).
 
 ## 10. GitHub Actions (optionnel)
 
@@ -251,4 +245,4 @@ La solution recommandée est d'activer les sauvegardes automatiques de Hostinger
 4. Programmez-la chaque jour à `01:00` UTC, soit `02:00` en France l'hiver et `03:00` l'été. Hostinger planifie les tâches Cron en UTC.
 5. Lancez d'abord un test, puis contrôlez **Voir la sortie**. Le message doit indiquer le chemin d'un fichier `lgs-ecsc-AAAA-MM-JJ_HH-MM-SS.sql.gz`.
 
-Le script n'est exécutable qu'en ligne de commande, réutilise les identifiants MySQL du `.env`, refuse d'écrire dans le dossier public et supprime automatiquement les copies plus anciennes que la durée de rétention. Téléchargez régulièrement une copie sur un support extérieur à Hostinger et testez une restauration sur une base de test.
+Le script CLI exporte les tables MySQL avec les identifiants du `.env` et applique la durée de rétention aux fichiers qu’il crée. Vérifiez que le chemin réel de `BACKUP_DIR` se trouve hors de la racine web et du projet. En particulier, la racine du projet elle-même passe le contrôle actuel du script. Si votre déploiement utilise `public_html` comme racine web, vérifiez l’emplacement réel du fichier créé avant de planifier la tâche. Si ce script est utilisé, réalisez l’export hors des périodes d’écriture pour limiter le risque d’écarts entre tables. Sauvegardez aussi les documents de `storage`, conservez une copie chiffrée hors de l’hébergement et restaurez les fichiers et la base dans une instance isolée.

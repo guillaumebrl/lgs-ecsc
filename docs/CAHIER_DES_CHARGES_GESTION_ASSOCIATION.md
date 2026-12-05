@@ -186,9 +186,9 @@ Le représentant légal n’est donc pas automatiquement membre parce qu’un si
 
 ## 4. État de lgs-ecsc et stratégie d’intégration
 
-### 4.1 Architecture actuelle utile au projet
+### 4.1 Architecture au moment du cadrage
 
-lgs-ecsc est une application PHP 8.2/PDO/MySQL légère, sans dépendance de production. Elle utilise :
+Cette section décrit le socle PHP/PDO/MySQL au moment du cadrage. Pour la version livrée et ses dépendances, voir le [README](../README.md). Le socle s’appuie sur les composants suivants.
 
 - un routeur par `index.php?page=...` ;
 - des modules PHP fonctionnels dans `app/` ;

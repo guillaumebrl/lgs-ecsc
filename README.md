@@ -25,7 +25,7 @@ Application web légère de gestion scolaire **lgs-ecsc**, compatible avec un h�
 - Grille de saisie rapide des notes et calcul des moyennes.
 - Conseil de classe en plein écran avec mode confidentiel.
 - Appréciation générale, mention, décision, validation et verrouillage.
-- Bulletin scolaire et relevé de notes imprimables ou enregistrables en PDF.
+- Bulletins et relevés de notes imprimables et téléchargeables en PDF A4, générés sur le serveur avec Dompdf.
 - Journal d'audit des opérations sensibles.
 - Annuaire adulte unique : un adulte existe une seule fois, qu'il soit responsable de plusieurs familles, membre de l'association ou titulaire d'un compte.
 - Association : rôles datés (enseignant, intervenant, membre actif), mandats (président, bureau, CA, représentants…), statuts calculés à une date avec leur justification, fonctions uniques ou multiples, prérequis couvrant toute la durée du mandat, civilité exigée.
@@ -39,9 +39,9 @@ Application web légère de gestion scolaire **lgs-ecsc**, compatible avec un h�
 
 ## Prérequis
 
-- PHP 8.1 ou plus récent avec PDO MySQL, DOM, Fileinfo, GD, Iconv, Mbstring, XML et Zip.
+- PHP 8.2 minimum pour les dépendances livrées avec PDO MySQL, DOM, Fileinfo, GD, Iconv, Mbstring, XML et Zip.
 - MySQL 8 ou MariaDB 10.5 ou plus récent.
-- Apache avec `mod_rewrite` (facultatif dans cette version, les URL utilisent aussi `index.php?page=...`).
+- Racine web sur `public/` de préférence. Si la racine web contient le dépôt entier, Apache et les règles de protection du `.htaccess` racine doivent être actifs.
 - HTTPS en production.
 
 Les dépendances Composer sont livrées dans `vendor` : aucun lancement de Composer n'est requis sur Hostinger.
@@ -63,7 +63,7 @@ Les règles métier (association, imports, registre officiel) sont couvertes par
 php tests/run_all.php
 ```
 
-Ces tests ne touchent jamais la base de production et le dossier `tests` n'est pas accessible depuis le Web.
+Les tests utilisent des données fictives. La recette sur MySQL ou MariaDB vérifie les parcours complets et la configuration de l’hébergement.
 
 ## Déploiement Git sur Hostinger
 
@@ -71,7 +71,9 @@ Le guide détaillé se trouve dans [`DEPLOIEMENT_HOSTINGER.md`](DEPLOIEMENT_HOST
 
 ## Important avant une utilisation réelle
 
-Cette livraison est un socle MVP. Avant de l'utiliser avec de vraies données scolaires, prévoir une recette métier, une revue de sécurité, des sauvegardes testées, la conformité réglementaire du pays, ainsi qu'un véritable moteur PDF côté serveur si des archives PDF binaires immuables sont exigées. La version actuelle produit une mise en page A4 que le navigateur enregistre en PDF.
+Exécuter la [recette de mise en service](docs/RECETTE_ASSOCIATION.md) sur une préproduction avec des données fictives. Consigner dans le PV la version déployée, les résultats métier, les vérifications de sécurité, la preuve de restauration et la validation de la protection des données par l’établissement.
+
+Les bulletins et relevés sont générés à la demande à partir des données de l’application. Si l’établissement exige de conserver à l’identique un PDF émis, prévoir et valider un dispositif de conservation du fichier original.
 
 ## Documentation
 
@@ -82,4 +84,4 @@ Cette livraison est un socle MVP. Avant de l'utiliser avec de vraies données sc
 
 ## Évolution de l’expérience utilisateur
 
-La branche `codex/ux-rewrite` conserve le socle métier et réorganise les parcours autour des tâches quotidiennes. Le détail des changements et la recette recommandée se trouvent dans [`docs/UX_REWRITE.md`](docs/UX_REWRITE.md).
+La [documentation de la refonte UX](docs/UX_REWRITE.md) décrit les parcours réorganisés et leur recette.

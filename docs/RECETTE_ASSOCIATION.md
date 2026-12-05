@@ -1,6 +1,8 @@
-# Recette — annuaire, association et échanges administratifs
+# Recette de mise en service
 
-À exécuter sur une copie de la base après la migration 013, avant la mise en production. Les tests automatisés (`php tests/run_all.php`) couvrent déjà les règles ; cette recette vérifie les écrans et les données réelles.
+Exécuter cette recette sur une préproduction isolée, avec le commit à livrer, une base MySQL ou MariaDB distincte et des données fictives. Tester sur une installation neuve ou reproduire la mise à niveau depuis la version déployée, selon le scénario de mise en service. Diriger les envois vers une boîte de test.
+
+Lancer `php tests/run_all.php` et consigner le résultat des tests SQLite avec les observations de préproduction.
 
 ## Annuaire et familles
 
@@ -35,9 +37,33 @@
 8. Organismes : créer le rectorat et la mairie de chaque commune de résidence, avec au moins un contact e-mail ; déposer la trame.
 9. Envois : préparer un envoi, télécharger chaque pièce jointe, puis envoyer (si le SMTP est configuré) et vérifier la copie dans « Éléments envoyés ».
 
-## Sécurité et non-régression
+## Scolarité et documents
 
-1. Un enseignant sans qualification n'accède ni à Association ni à Échanges administratifs par URL directe (HTTP 403).
-2. `/storage/`, `/tests/`, `/database/schema.sql` et `/.env` renvoient une interdiction.
-3. Notes, bulletins PDF, conseil de classe et comptes fonctionnent comme avant.
-4. Sauvegarde puis restauration complète sur une base de test.
+1. Créer une évaluation, saisir des notes et appréciations puis vérifier les moyennes, coefficients et cas « absent » ou « dispensé ».
+2. En conseil de classe, enregistrer une appréciation générale, valider le bulletin et vérifier le verrouillage.
+3. Télécharger les bulletins et relevés individuels et en lot. Vérifier le format A4, les accents, le logo, les longues appréciations, les sauts de page et la correspondance entre élèves et documents.
+4. Si l’archivage immuable est requis, vérifier la conservation du PDF émis, son empreinte et la restitution du même fichier après correction puis restauration.
+
+## Sécurité, reprise et données personnelles
+
+1. Tester chaque profil avec un compte dédié. Vérifier les refus par URL directe pour les pages et téléchargements hors périmètre, y compris les PDF d’une autre classe. Confirmer la redirection vers HTTPS et le retrait de l’installateur.
+2. Vérifier que les URL visant `/.env`, `/.git/`, `/database/schema.sql`, `/tests/` et les fichiers de `/storage/` renvoient un refus ou une absence de ressource sans exposer de contenu.
+3. Restaurer une sauvegarde de la base et des fichiers sur une instance vide de test. Vérifier un compte, un dossier élève, ses notes, ses documents et un export PDF. Consigner la date du point de restauration et le délai mesuré.
+4. Faire valider par l’établissement les habilitations, l’information des familles, la conservation des données, l’hébergement et la gestion des incidents. Si le RGPD s’applique, documenter le registre et la décision sur la nécessité d’une analyse d’impact.
+
+## Procès-verbal
+
+Indiquer le commit, la date, l’environnement (versions PHP et MySQL/MariaDB), le scénario de déploiement et les personnes ayant exécuté et validé la recette.
+
+| Contrôle | Statut | Preuve ou référence d’anomalie |
+| --- | --- | --- |
+| Tests automatisés | À renseigner | |
+| Installation ou mise à niveau | À renseigner | |
+| Annuaire, association et échanges | À renseigner | |
+| Notes, conseil, bulletins et relevés | À renseigner | |
+| Habilitations et sécurité de l’hébergement | À renseigner | |
+| Restauration de la base et des fichiers | À renseigner | |
+| Protection des données | À renseigner | |
+| Archivage immuable, si requis | À renseigner | |
+
+Utiliser les statuts **Réussi**, **Échec**, **Non exécuté** ou **Sans objet** (avec justification). Une recette partielle doit indiquer les contrôles restant à exécuter. Consigner la décision de la direction, les réserves et la date. La mise en service avec des données réelles suppose la clôture des contrôles obligatoires et des anomalies bloquantes.

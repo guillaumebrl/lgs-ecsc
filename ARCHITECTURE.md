@@ -48,6 +48,12 @@ Tout import est d’abord analysé sans écriture. L’application recalcule le 
 
 Les contrôles d’accès sont effectués côté serveur dans les fonctions de rendu et les gestionnaires d’actions. Masquer un onglet dans l’interface ne constitue jamais le seul contrôle d’autorisation.
 
+### Bulletins et relevés
+
+- `app/document_print.php` prépare les données et le rendu des documents scolaires.
+- `app/pdf_export.php` contrôle le périmètre, génère le PDF A4 avec Dompdf et envoie le fichier au navigateur. Les lots par classe sont réservés au mode Direction et à l’administration.
+- Les PDF scolaires sont générés à la demande depuis les données de l’application. La conservation du binaire émis relève d’un dispositif d’archivage distinct.
+
 ## Base de données et sécurité
 
 - Les entrées utilisateur sont envoyées à MySQL par requêtes préparées PDO.
