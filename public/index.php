@@ -10,6 +10,7 @@ require $appDirectory . '/authorization.php';
 require $appDirectory . '/layout.php';
 require $appDirectory . '/authentication.php';
 require $appDirectory . '/application_actions.php';
+require $appDirectory . '/helpers.php';
 
 $page = $_GET['page'] ?? 'dashboard';
 
@@ -33,11 +34,13 @@ $settings = $pdo->query('SELECT * FROM settings WHERE id = 1')->fetch();
 handle_work_mode_action();
 
 $modules = [
+    'csv', 'spreadsheet', 'mailer', 'adults', 'association_rules', 'association',
     'families', 'document_print', 'pdf_export', 'admin_management',
     'student_management', 'direction', 'structure', 'accounts',
     'my_students', 'school_life', 'reports', 'grades', 'grade_notebook',
     'dashboard', 'comments', 'documents', 'council', 'settings',
     'assessment_gradebook', 'search', 'student_profile',
+    'exchange_connectors', 'exchange_planner', 'administrative_exchange', 'official',
 ];
 foreach ($modules as $module) {
     require $appDirectory . '/' . $module . '.php';
@@ -51,6 +54,10 @@ handle_account_actions();
 handle_school_life_actions();
 handle_grade_actions();
 handle_comment_actions();
+handle_adult_actions();
+handle_association_actions();
+handle_administrative_exchange_actions();
+handle_official_actions();
 handle_application_actions($settings);
 
 $flash = $_SESSION['flash'] ?? null;
@@ -85,7 +92,19 @@ $routes = [
     'gradebook' => 'render_assessment_gradebook_page',
     'search' => 'render_search_page',
     'student-profile' => 'render_student_profile_page',
+    'association' => 'render_association_page',
+    'adult' => 'render_adult_page',
+    'administrative-exchange' => 'render_administrative_exchange_page',
 ];
+
+$legacyPages = [
+    'association-directory' => 'association&tab=directory',
+    'association-composition' => 'association&tab=board',
+    'association-consistency' => 'association&tab=control',
+];
+if (isset($legacyPages[$page])) {
+    redirect('index.php?page=' . $legacyPages[$page]);
+}
 
 if ($page === 'direction') {
     redirect('index.php?page=documents');

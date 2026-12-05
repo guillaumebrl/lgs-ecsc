@@ -1,5 +1,15 @@
 <?php
+
 declare(strict_types=1);
+
+const ACCOUNT_CAPABILITIES = [
+    'can_teach' => 'Enseignant',
+    'can_be_principal' => 'Prof. principal / instituteur',
+    'can_school_life' => 'Vie scolaire',
+    'can_direction' => 'Direction',
+    'can_association' => 'Gestion de l’association',
+    'can_exchange' => 'Échanges administratifs',
+];
 
 function account_qualifications(array $account): string
 {
@@ -7,19 +17,38 @@ function account_qualifications(array $account): string
         return 'Administrateur';
     }
     $labels = [];
-    if ($account['can_teach']) {
-        $labels[] = 'Enseignant';
+    foreach (ACCOUNT_CAPABILITIES as $capability => $label) {
+        if (!empty($account[$capability])) {
+            $labels[] = $label;
+        }
     }
-    if ($account['can_be_principal']) {
-        $labels[] = 'Prof. principal / instituteur';
-    }
-    if ($account['can_school_life']) {
-        $labels[] = 'Vie scolaire';
-    }
-    if ($account['can_direction']) {
-        $labels[] = 'Direction';
-    }
+
     return $labels ? implode(' · ', $labels) : 'Aucune qualification';
+}
+
+/**
+ * Identité, rôle principal et qualifications saisis dans le formulaire de compte.
+ *
+ * @return array<string, mixed>
+ */
+function account_form_values(): array
+{
+    $first = post_string('first_name');
+    $last = mb_strtoupper(post_string('last_name'));
+    $isAdmin = isset($_POST['is_admin']);
+    $values = [
+        'first_name' => $first,
+        'last_name' => $last,
+        'name' => trim($first . ' ' . $last),
+        'login_identifier' => mb_strtolower(post_string('login_identifier')),
+        'email' => email_normalize(post_nullable('email')),
+        'role' => $isAdmin ? 'admin' : (isset($_POST['can_direction']) ? 'direction' : (isset($_POST['can_be_principal']) ? 'principal' : 'teacher')),
+    ];
+    foreach (array_keys(ACCOUNT_CAPABILITIES) as $capability) {
+        $values[$capability] = $isAdmin ? 0 : post_bool($capability);
+    }
+
+    return $values;
 }
 
 function handle_account_actions(): void
@@ -28,7 +57,7 @@ function handle_account_actions(): void
         return;
     }
     $action = $_POST['action'] ?? '';
-    if (!in_array($action, ['create_account','save_account','reset_account_password','delete_account','change_password'], true)) {
+    if (!in_array($action, ['create_account', 'save_account', 'reset_account_password', 'delete_account', 'change_password'], true)) {
         return;
     }
     if ($action === 'change_password') {
@@ -37,48 +66,39 @@ function handle_account_actions(): void
             flash('Le mot de passe doit contenir au moins 12 caractères et les deux saisies doivent correspondre.', 'error');
             redirect('index.php?page=change-password');
         }
-        db()->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?')->execute([password_hash($_POST['password'], PASSWORD_DEFAULT),user()['id']]);
+        db()->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?')->execute([password_hash($_POST['password'], PASSWORD_DEFAULT), user()['id']]);
         refresh_session_user();
         flash('Mot de passe modifié.');
         redirect('index.php');
     }
     require_role(['admin']);
     if ($action === 'create_account') {
-        $first = trim($_POST['first_name']);
-        $last = strtoupper(trim($_POST['last_name']));
-        $isAdmin = isset($_POST['is_admin']);
-        $role = $isAdmin ? 'admin' : (isset($_POST['can_direction']) ? 'direction' : (isset($_POST['can_be_principal']) ? 'principal' : 'teacher'));
-        $identifier = strtolower(trim($_POST['login_identifier']));
-        $email = strtolower(trim($_POST['email'] ?? '')) ?: null;
-        $stmt = db()->prepare('INSERT INTO users(first_name,last_name,name,login_identifier,email,password,role,can_teach,can_be_principal,can_direction,can_school_life,must_change_password) VALUES(?,?,?,?,?,?,?,?,?,?,?,1)');
-        $stmt->execute([$first,$last,trim($first.' '.$last),$identifier,$email,password_hash($_POST['password'], PASSWORD_DEFAULT),$role,$isAdmin ? 0 : (int)isset($_POST['can_teach']),$isAdmin ? 0 : (int)isset($_POST['can_be_principal']),$isAdmin ? 0 : (int)isset($_POST['can_direction']),$isAdmin ? 0 : (int)isset($_POST['can_school_life'])]);
+        insert_row('users', account_form_values() + [
+            'password' => password_hash((string) ($_POST['password'] ?? ''), PASSWORD_DEFAULT),
+            'must_change_password' => 1,
+        ]);
         flash('Compte créé. Le changement de mot de passe sera exigé à la première connexion.');
     } elseif ($action === 'save_account') {
-        $id = (int)$_POST['user_id'];
-        $first = trim($_POST['first_name']);
-        $last = strtoupper(trim($_POST['last_name']));
-        $isAdmin = isset($_POST['is_admin']);
-        $role = $isAdmin ? 'admin' : (isset($_POST['can_direction']) ? 'direction' : (isset($_POST['can_be_principal']) ? 'principal' : 'teacher'));
-        $identifier = strtolower(trim($_POST['login_identifier']));
-        $email = strtolower(trim($_POST['email'] ?? '')) ?: null;
-        db()->prepare('UPDATE users SET first_name=?,last_name=?,name=?,login_identifier=?,email=?,role=?,can_teach=?,can_be_principal=?,can_direction=?,can_school_life=?,active=? WHERE id=?')->execute([$first,$last,trim($first.' '.$last),$identifier,$email,$role,$isAdmin ? 0 : (int)isset($_POST['can_teach']),$isAdmin ? 0 : (int)isset($_POST['can_be_principal']),$isAdmin ? 0 : (int)isset($_POST['can_direction']),$isAdmin ? 0 : (int)isset($_POST['can_school_life']),(int)isset($_POST['active']),$id]);
-        if ($id === (int)user()['id']) {
+        $id = post_int('user_id');
+        update_row('users', $id, account_form_values() + ['active' => post_bool('active')]);
+        if ($id === (int) user()['id']) {
             refresh_session_user();
-        } flash('Compte mis à jour.');
+        }
+        flash('Compte mis à jour.');
     } elseif ($action === 'reset_account_password') {
-        $id = (int)$_POST['user_id'];
+        $id = (int) $_POST['user_id'];
         $account = one('SELECT role FROM users WHERE id=?', [$id]);
         if (!$account || $account['role'] === 'admin') {
             flash('Le mot de passe d’un administrateur ne peut pas être réinitialisé ici.', 'error');
             redirect('index.php?page=users');
         }
-        $temporary = 'ECSC-'.strtoupper(bin2hex(random_bytes(4))).'!';
-        db()->prepare('UPDATE users SET password=?,must_change_password=1 WHERE id=?')->execute([password_hash($temporary, PASSWORD_DEFAULT),$id]);
+        $temporary = 'ECSC-' . strtoupper(bin2hex(random_bytes(4))) . '!';
+        db()->prepare('UPDATE users SET password=?,must_change_password=1 WHERE id=?')->execute([password_hash($temporary, PASSWORD_DEFAULT), $id]);
         $_SESSION['temporary_password'] = $temporary;
         flash('Mot de passe temporaire créé. Copiez-le maintenant.');
     } elseif ($action === 'delete_account') {
-        $id = (int)$_POST['user_id'];
-        if ($id === (int)user()['id']) {
+        $id = (int) $_POST['user_id'];
+        if ($id === (int) user()['id']) {
             flash('Vous ne pouvez pas supprimer votre propre compte.', 'error');
             redirect('index.php?page=users');
         }
@@ -90,8 +110,8 @@ function handle_account_actions(): void
         $pdo = db();
         $pdo->beginTransaction();
         try {
-            foreach (['assessments' => 'author_id','grades' => 'updated_by','subject_comments' => 'author_id','attendance' => 'author_id','bulletin_snapshots' => 'created_by'] as $table => $column) {
-                $pdo->prepare("UPDATE $table SET $column=? WHERE $column=?")->execute([user()['id'],$id]);
+            foreach (['assessments' => 'author_id', 'grades' => 'updated_by', 'subject_comments' => 'author_id', 'attendance' => 'author_id', 'bulletin_snapshots' => 'created_by'] as $table => $column) {
+                $pdo->prepare("UPDATE $table SET $column=? WHERE $column=?")->execute([user()['id'], $id]);
             }
             $pdo->prepare('UPDATE classes SET principal_user_id=NULL WHERE principal_user_id=?')->execute([$id]);
             $pdo->prepare('DELETE FROM class_principals WHERE user_id=?')->execute([$id]);
@@ -119,10 +139,10 @@ function render_accounts_page(): never
 {
     require_role(['admin']);
     $users = rows('SELECT * FROM users ORDER BY active DESC,last_name,first_name');
-    $editId = (int)($_GET['edit'] ?? 0);
+    $editId = (int) ($_GET['edit'] ?? 0);
     $selected = null;
     foreach ($users as $account) {
-        if ((int)$account['id'] === $editId) {
+        if ((int) $account['id'] === $editId) {
             $selected = $account;
             break;
         }
@@ -145,8 +165,8 @@ function render_accounts_page(): never
                     <thead><tr><th>Nom et prénom</th><th>Identifiant</th><th>E-mail</th><th>Qualifications</th><th>État</th><th></th></tr></thead>
                     <tbody>
                     <?php foreach ($users as $account):?>
-                        <tr class="<?=$selected && (int)$selected['id'] === (int)$account['id'] ? 'selected-row' : ''?>">
-                            <td><strong><?=e($account['last_name'].' '.$account['first_name'])?></strong></td>
+                        <tr class="<?=$selected && (int) $selected['id'] === (int) $account['id'] ? 'selected-row' : ''?>">
+                            <td><strong><?=e($account['last_name'] . ' ' . $account['first_name'])?></strong></td>
                             <td><?=e($account['login_identifier'])?></td><td><?=e($account['email'] ?: '—')?></td>
                             <td><?=e(account_qualifications($account))?></td>
                             <td><span class="badge <?=$account['active'] ? 'success' : 'muted'?>"><?=$account['active'] ? 'Actif' : 'Inactif'?></span></td>
@@ -202,4 +222,16 @@ function render_accounts_page(): never
 
 function account_checks(?array $account): void
 {
-    $admin = ($account['role'] ?? '') === 'admin';?><div class="inline-checks qualifications" data-account-qualifications><label class="check"><input type="checkbox" name="is_admin" value="1" data-admin-qualification <?=$admin ? 'checked' : ''?>> Administrateur</label><label class="check <?=$admin ? 'qualification-disabled' : ''?>"><input type="checkbox" name="can_teach" value="1" data-staff-qualification <?=!empty($account['can_teach']) ? 'checked' : ''?> <?=$admin ? 'disabled' : ''?>> Enseignant</label><label class="check <?=$admin ? 'qualification-disabled' : ''?>"><input type="checkbox" name="can_be_principal" value="1" data-staff-qualification <?=!empty($account['can_be_principal']) ? 'checked' : ''?> <?=$admin ? 'disabled' : ''?>> Prof. principal / instituteur</label><label class="check <?=$admin ? 'qualification-disabled' : ''?>"><input type="checkbox" name="can_school_life" value="1" data-staff-qualification <?=!empty($account['can_school_life']) ? 'checked' : ''?> <?=$admin ? 'disabled' : ''?>> Vie scolaire</label><label class="check <?=$admin ? 'qualification-disabled' : ''?>"><input type="checkbox" name="can_direction" value="1" data-staff-qualification <?=!empty($account['can_direction']) ? 'checked' : ''?> <?=$admin ? 'disabled' : ''?>> Direction</label></div><?php }
+    $admin = ($account['role'] ?? '') === 'admin';
+    ?>
+    <div class="inline-checks qualifications" data-account-qualifications>
+        <label class="check"><input type="checkbox" name="is_admin" value="1" data-admin-qualification <?= $admin ? 'checked' : '' ?>> Administrateur</label>
+        <?php foreach (ACCOUNT_CAPABILITIES as $capability => $label): ?>
+            <label class="check <?= $admin ? 'qualification-disabled' : '' ?>">
+                <input type="checkbox" name="<?= e($capability) ?>" value="1" data-staff-qualification <?= !empty($account[$capability]) ? 'checked' : '' ?> <?= $admin ? 'disabled' : '' ?>>
+                <?= e($label) ?>
+            </label>
+        <?php endforeach; ?>
+    </div>
+    <?php
+}

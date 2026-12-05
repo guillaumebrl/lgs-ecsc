@@ -1,10 +1,12 @@
 <?php
+
 declare(strict_types=1);
+
 require dirname(__DIR__) . '/app/bootstrap.php';
 $error = null;
 $installed = false;
 try {
-    $installed = (bool)db()->query("SHOW TABLES LIKE 'users'")->fetchColumn() && (bool)db()->query('SELECT COUNT(*) FROM users')->fetchColumn();
+    $installed = (bool) db()->query("SHOW TABLES LIKE 'users'")->fetchColumn() && (bool) db()->query('SELECT COUNT(*) FROM users')->fetchColumn();
 } catch (Throwable $e) {
     $error = $e->getMessage();
 }
@@ -19,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$installed) {
         $lastName = strtoupper(trim($_POST['last_name']));
         $email = strtolower(trim($_POST['email'] ?? '')) ?: null;
         $stmt = db()->prepare('INSERT INTO users(first_name,last_name,name,login_identifier,email,password,role) VALUES(?,?,?,?,?,?,"admin")');
-        $stmt->execute([$firstName, $lastName, trim($firstName.' '.$lastName), strtolower(trim($_POST['login_identifier'])), $email, password_hash($_POST['password'], PASSWORD_DEFAULT)]);
+        $stmt->execute([$firstName, $lastName, trim($firstName . ' ' . $lastName), strtolower(trim($_POST['login_identifier'])), $email, password_hash($_POST['password'], PASSWORD_DEFAULT)]);
         $installed = true;
     } catch (Throwable $e) {
         $error = $e->getMessage();

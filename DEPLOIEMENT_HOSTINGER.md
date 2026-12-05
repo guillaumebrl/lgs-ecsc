@@ -180,6 +180,46 @@ Cette mise à jour ne nécessite aucune migration SQL. Téléversez et extrayez 
 
 Vérifiez que le site utilise PHP 8.1 ou une version plus récente avec les extensions DOM, Iconv et Mbstring activées. Les boutons **Télécharger le PDF** génèrent désormais directement les bulletins et relevés de notes individuels ou par classe, sans passer par la fenêtre d'impression du navigateur.
 
+### Mise à jour Association — membres et échanges administratifs
+
+1. Faites une sauvegarde complète de la base et du dossier `public_html`.
+2. Dans phpMyAdmin, sélectionnez la base de l'application et importez une seule fois `database/migrations/2026_10_17_association_foundation.sql`.
+   Si vous migrez les données de l'ancien Annuaire, importez ensuite `database/archive/2026_10_17_annuaire_data.sql` (déjà exécuté en production : ne pas relancer après la mise à jour 013). Ce second script est idempotent et a été testé sur une copie du dump `u738017606_LGSECSC_V4-2.sql`.
+3. Extrayez ensuite l'archive de livraison à la racine de `public_html` en remplaçant les fichiers existants, sans remplacer le fichier `.env` de production.
+4. Vérifiez que PHP 8.1 ou plus récent est actif avec les extensions DOM, Fileinfo, GD, Iconv, Mbstring, XML et Zip. Le dossier `vendor` de l'archive contient PhpSpreadsheet.
+5. Donnez à `storage` des droits d'écriture pour PHP, sans rendre son contenu public.
+6. Connectez-vous avec un compte administrateur, ouvrez **Association**, puis **Échanges administratifs**.
+
+L'import se déroule en deux temps : analyse sans modification, puis confirmation explicite. Les fichiers sont limités à 10 Mo, stockés dans `storage/exchanges`, accompagnés d'une empreinte SHA-256 et journalisés dans la base. Conservez-les uniquement pendant la durée nécessaire à la justification du traitement et appliquez la politique de conservation de l'établissement.
+
+Formats pris en charge : annuaire associatif CSV/XLSX, paire CSV Élèves/Responsables du premier degré, et paire XML BEE `BEE_ELEVES` version 5.0 / `BEE_RESPONSABLES` version 2.1. Les formats administratifs variant selon les académies et les versions, exécutez d'abord une recette avec des copies anonymisées.
+
+### Mise à jour 013 — Annuaire adulte unique, échanges administratifs et envois officiels
+
+Prérequis : la base a déjà reçu `2026_10_17_association_foundation.sql` (c'est le cas de la base V4 en production).
+
+1. Faites une sauvegarde complète de la base (phpMyAdmin → Exporter) et du dossier `public_html`.
+2. Dans phpMyAdmin, importez une seule fois `database/migrations/013_annuaire_echanges_administratifs.sql`. Le script est idempotent (aucun effet s'il est relancé) et ne supprime aucune donnée. Il :
+   - crée `family_guardians` et y recopie chaque rattachement responsable ↔ famille existant ;
+   - retire la suppression en cascade des adultes lors de la suppression d'une famille ;
+   - complète l'adresse des responsables à partir de celle de leur famille lorsqu'elle est vide ;
+   - ajoute les champs d'état civil et de résidence des élèves, et le registre des entrées/sorties sur les inscriptions ;
+   - ajoute les tables des échanges administratifs, des organismes, des trames et des envois ;
+   - ajoute les qualifications **Gestion de l'association** et **Échanges administratifs** sur les comptes.
+3. Extrayez l'archive à la racine de `public_html` en remplaçant les fichiers existants, **sans remplacer le fichier `.env`** de production. Les fichiers de l'ancienne version déplacés dans `docs/` et `database/archive/` peuvent être supprimés de la racine et de `scripts/`.
+4. Vérifiez que le dossier `storage` (et ses sous-dossiers `exchanges` et `official`) est inscriptible par PHP.
+5. Dans **Comptes**, cochez les nouvelles qualifications pour les personnes concernées. L'administrateur dispose de tous les droits ; la Direction (en mode Direction) consulte l'association et gère les échanges administratifs.
+6. Dans **Réglages**, renseignez le nom officiel et le RNE/UAI de l'établissement.
+7. Ouvrez **Association → Contrôle** : traitez les anomalies et fusionnez les éventuels doublons d'adultes signalés.
+
+Envois officiels par courriel (facultatif) : ajoutez au `.env` les paramètres SMTP de la boîte de l'établissement (sur Hostinger : `MAIL_HOST=smtp.hostinger.com`, `MAIL_PORT=465`, `MAIL_ENCRYPTION=ssl`, `MAIL_USERNAME` et `MAIL_PASSWORD` de la boîte, `MAIL_FROM_ADDRESS`). Pour conserver une copie dans « Éléments envoyés », ajoutez `MAIL_SENT_COPY_ENABLED=true` et `MAIL_IMAP_HOST=imap.hostinger.com`. Sans ces paramètres, les registres restent téléchargeables et peuvent être envoyés manuellement.
+
+Les fichiers importés sont conservés dans `storage/exchanges` le temps du traitement : ils sont supprimés après une application réussie, et au plus tard 7 jours après le téléversement.
+
+### Mise à jour 014 — Nettoyage différé (après recette)
+
+Après la recette complète de la version 013 et quelques semaines de fonctionnement stable, importez `database/migrations/014_nettoyage_responsables.sql`. Il supprime de `guardians` les anciennes colonnes de rattachement familial (`family_id`, `relationship`, `legal_guardian`, `receives_bulletin`, `display_order`), désormais portées par `family_guardians` et non utilisées par l'application. Sauvegardez la base avant.
+
 ## 9. Contrôles après déploiement
 
 - HTTPS est forcé et aucune alerte de certificat n'apparaît.

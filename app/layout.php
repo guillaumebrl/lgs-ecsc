@@ -9,6 +9,8 @@ function nav_active(string $name): string
         'grades' => ['grades', 'gradebook', 'grade-notebook', 'comments'],
         'students' => ['students', 'student-detail', 'student-profile', 'student-management', 'families'],
         'documents' => ['documents', 'bulletin', 'bulletin-batch', 'report', 'report-batch'],
+        'association' => ['association', 'adult'],
+        'exchange' => ['administrative-exchange'],
     ];
     $activePages = $groups[$name] ?? [$name];
 
@@ -32,6 +34,7 @@ function header_html(string $title): void
         <link rel="stylesheet" href="assets/icons.css?v=110">
         <link rel="stylesheet" href="assets/unified-ui.css?v=111">
         <link rel="stylesheet" href="assets/password-toggle.css?v=110">
+        <link rel="stylesheet" href="assets/association.css?v=3">
     </head>
     <body>
     <aside class="sidebar">
@@ -55,6 +58,12 @@ function header_html(string $title): void
             <?php endif; ?>
             <?php if (management_mode_active()): ?>
                 <a class="<?= nav_active('structure') ?>" href="?page=structure">◇ <span>Organisation</span></a>
+            <?php endif; ?>
+            <?php if (can_view_association()): ?>
+                <a class="<?= nav_active('association') ?>" href="?page=association">♧ <span>Association</span></a>
+            <?php endif; ?>
+            <?php if (can_manage_exchanges()): ?>
+                <a class="<?= nav_active('exchange') ?>" href="?page=administrative-exchange">⇄ <span>Échanges administratifs</span></a>
             <?php endif; ?>
             <?php if (is_admin()): ?>
                 <a class="<?= nav_active('users') ?>" href="?page=users">♧ <span>Comptes</span></a>
@@ -93,6 +102,7 @@ function footer_html(): void
         <footer>lgs-ecsc · gestion scolaire sécurisée</footer>
     </main>
     <script src="assets/app.js?v=106"></script>
+    <script src="assets/association.js?v=3"></script>
     </body>
     </html>
     <?php

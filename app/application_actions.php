@@ -46,9 +46,23 @@ function handle_application_actions(array $settings): void
 
     if ($action === 'save_settings') {
         require_role(['admin']);
-        $pdo->prepare('UPDATE settings SET school_name=?,school_address=?,grading_mode=?,decimals=?,comment_max_length=? WHERE id=1')->execute([
-            trim($_POST['school_name']), trim($_POST['school_address']), $_POST['grading_mode'],
-            max(0, min(3, (int) $_POST['decimals'])), max(50, min(2000, (int) ($_POST['comment_max_length'] ?? 500))),
+        $email = email_normalize(post_nullable('school_email'));
+        if ($email !== null && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            flash('L’adresse e-mail de l’établissement est invalide.', 'error');
+            redirect('index.php?page=settings');
+        }
+        update_row('settings', 1, [
+            'school_name' => post_string('school_name'),
+            'school_address' => post_nullable('school_address'),
+            'official_name' => post_nullable('official_name'),
+            'rne_uai' => post_nullable('rne_uai') === null ? null : mb_strtoupper(post_string('rne_uai')),
+            'school_postal_code' => post_nullable('school_postal_code'),
+            'school_city' => post_nullable('school_city'),
+            'school_phone' => phone_normalize(post_nullable('school_phone')),
+            'school_email' => $email,
+            'grading_mode' => post_string('grading_mode') === 'forced_20' ? 'forced_20' : 'flexible',
+            'decimals' => max(0, min(3, post_int('decimals'))),
+            'comment_max_length' => max(50, min(2000, (int) ($_POST['comment_max_length'] ?? 500))),
         ]);
         audit('update', 'settings', 1, null, $_POST);
         flash('Paramètres enregistrés.');
@@ -138,8 +152,8 @@ function handle_application_actions(array $settings): void
         }
         if ($assessment['period_status'] !== 'open') {
             flash('Période clôturée.', 'error');
-            $returnTo = (string)($_POST['return_to'] ?? '');
-            redirect('index.php?page=gradebook&id='.$assessment['id'].($returnTo !== '' ? '&return_to='.rawurlencode($returnTo) : ''));
+            $returnTo = (string) ($_POST['return_to'] ?? '');
+            redirect('index.php?page=gradebook&id=' . $assessment['id'] . ($returnTo !== '' ? '&return_to=' . rawurlencode($returnTo) : ''));
         }
         $statement = $pdo->prepare('INSERT INTO grades(assessment_id,student_id,score,special_status,updated_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE score=VALUES(score),special_status=VALUES(special_status),updated_by=VALUES(updated_by)');
         foreach ($_POST['students'] ?? [] as $studentId => $entry) {
@@ -152,8 +166,8 @@ function handle_application_actions(array $settings): void
         }
         audit('bulk_update', 'grades', (int) $assessment['id']);
         flash('Notes enregistrées.');
-        $returnTo = (string)($_POST['return_to'] ?? '');
-        redirect('index.php?page=gradebook&id='.$assessment['id'].($returnTo !== '' ? '&return_to='.rawurlencode($returnTo) : ''));
+        $returnTo = (string) ($_POST['return_to'] ?? '');
+        redirect('index.php?page=gradebook&id=' . $assessment['id'] . ($returnTo !== '' ? '&return_to=' . rawurlencode($returnTo) : ''));
     }
 
     if (in_array($action, ['save_council', 'validate_council', 'validate_council_next', 'unlock_council'], true)) {

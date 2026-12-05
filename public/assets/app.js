@@ -77,6 +77,23 @@ document.querySelectorAll('[data-tab]').forEach((button, index) => {
   });
   if (index === 0) button.click();
 });
+document.querySelectorAll('[data-exchange-form]').forEach(form => {
+  const connector = form.querySelector('[data-exchange-connector]');
+  const single = form.querySelector('[data-single-file]');
+  const paired = form.querySelector('[data-paired-files]');
+  const update = () => {
+    const isSingle = connector?.value === 'association_tabular';
+    single.hidden = !isSingle;
+    paired.hidden = isSingle;
+    single.querySelectorAll('input[type="file"]').forEach(input => { input.required = isSingle; });
+    paired.querySelectorAll('input[type="file"]').forEach(input => {
+      input.required = !isSingle;
+      input.accept = connector?.value === 'college_bee_xml' ? '.xml' : '.csv';
+    });
+  };
+  connector?.addEventListener('change', update);
+  update();
+});
 document.querySelector('[data-filter-table]')?.addEventListener('input', event => {
   const q = event.target.value.toLowerCase();
   document.querySelectorAll('[data-table] tbody tr').forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));

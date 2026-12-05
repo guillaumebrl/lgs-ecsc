@@ -12,21 +12,21 @@ function pdf_styles(): string
 
 function pdf_logo_data_uri(): string
 {
-    $path = dirname(__DIR__).'/public/assets/logo-sainte-charlotte.png';
-    return 'data:image/png;base64,'.base64_encode((string)file_get_contents($path));
+    $path = dirname(__DIR__) . '/public/assets/logo-sainte-charlotte.png';
+    return 'data:image/png;base64,' . base64_encode((string) file_get_contents($path));
 }
 
 function capture_document_article(callable $renderer): string
 {
     ob_start();
     $renderer();
-    $html = (string)ob_get_clean();
-    return str_replace('src="assets/logo-sainte-charlotte.png"', 'src="'.pdf_logo_data_uri().'"', $html);
+    $html = (string) ob_get_clean();
+    return str_replace('src="assets/logo-sainte-charlotte.png"', 'src="' . pdf_logo_data_uri() . '"', $html);
 }
 
 function stream_school_pdf(string $title, string $articles, string $filename): never
 {
-    $autoload = dirname(__DIR__).'/vendor/autoload.php';
+    $autoload = dirname(__DIR__) . '/vendor/autoload.php';
     if (!is_file($autoload)) {
         http_response_code(500);
         exit('Le moteur PDF n’est pas installé. Téléversez le dossier vendor.');
@@ -36,10 +36,10 @@ function stream_school_pdf(string $title, string $articles, string $filename): n
     $options->set('defaultFont', 'DejaVu Sans');
     $options->set('isRemoteEnabled', false);
     $options->set('isHtml5ParserEnabled', true);
-    $options->setChroot(dirname(__DIR__).'/public');
+    $options->setChroot(dirname(__DIR__) . '/public');
     $dompdf = new Dompdf($options);
     $dompdf->setPaper('A4', 'portrait');
-    $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'.e($title).'</title><style>'.pdf_styles().'</style></head><body class="document-body">'.$articles.'</body></html>';
+    $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' . e($title) . '</title><style>' . pdf_styles() . '</style></head><body class="document-body">' . $articles . '</body></html>';
     $dompdf->loadHtml($html, 'UTF-8');
     $dompdf->render();
     $dompdf->stream($filename, ['Attachment' => true]);
@@ -48,9 +48,9 @@ function stream_school_pdf(string $title, string $articles, string $filename): n
 
 function render_bulletin_pdf(): never
 {
-    $studentId = (int)($_GET['student_id'] ?? 0);
-    $classId = (int)($_GET['class_id'] ?? 0);
-    $periodId = (int)($_GET['period_id'] ?? 0);
+    $studentId = (int) ($_GET['student_id'] ?? 0);
+    $classId = (int) ($_GET['class_id'] ?? 0);
+    $periodId = (int) ($_GET['period_id'] ?? 0);
     if (!can_manage_council_scope($classId, $studentId, $periodId)) {
         http_response_code(403);
         exit('Accès interdit');
@@ -62,14 +62,14 @@ function render_bulletin_pdf(): never
         exit('Bulletin introuvable');
     }
     $article = capture_document_article(fn () => render_bulletin_article($student, $period, $classId));
-    stream_school_pdf('Bulletin '.$student['first_name'].' '.$student['last_name'], $article, 'bulletin_'.preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $student['last_name'].'_'.$student['first_name'])).'.pdf');
+    stream_school_pdf('Bulletin ' . $student['first_name'] . ' ' . $student['last_name'], $article, 'bulletin_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $student['last_name'] . '_' . $student['first_name'])) . '.pdf');
 }
 
 function render_report_pdf(): never
 {
-    $studentId = (int)($_GET['student_id'] ?? 0);
-    $classId = (int)($_GET['class_id'] ?? 0);
-    $periodId = (int)($_GET['period_id'] ?? 0);
+    $studentId = (int) ($_GET['student_id'] ?? 0);
+    $classId = (int) ($_GET['class_id'] ?? 0);
+    $periodId = (int) ($_GET['period_id'] ?? 0);
     if (!can_manage_council_scope($classId, $studentId, $periodId)) {
         http_response_code(403);
         exit('Accès interdit');
@@ -79,22 +79,22 @@ function render_report_pdf(): never
     if (!$student || !$period) {
         http_response_code(404);
         exit('Relevé introuvable');
-    }[$from,$to] = report_dates($period);
+    }[$from, $to] = report_dates($period);
     $article = capture_document_article(fn () => render_report_article($student, $period, $classId, $from, $to));
-    stream_school_pdf('Relevé '.$student['first_name'].' '.$student['last_name'], $article, 'releve_'.preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $student['last_name'].'_'.$student['first_name'])).'.pdf');
+    stream_school_pdf('Relevé ' . $student['first_name'] . ' ' . $student['last_name'], $article, 'releve_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $student['last_name'] . '_' . $student['first_name'])) . '.pdf');
 }
 
 function render_bulletin_batch_pdf(): never
 {
     require_direction();
-    $classId = (int)($_GET['class_id'] ?? 0);
-    $periodId = (int)($_GET['period_id'] ?? 0);
+    $classId = (int) ($_GET['class_id'] ?? 0);
+    $periodId = (int) ($_GET['period_id'] ?? 0);
     if (!can_manage_class($classId)) {
         http_response_code(403);
         exit('Accès interdit');
     }
     $class = one('SELECT c.*,y.name year_name FROM classes c JOIN school_years y ON y.id=c.school_year_id WHERE c.id=?', [$classId]);
-    $period = one('SELECT * FROM periods WHERE id=? AND school_year_id=?', [$periodId,$class['school_year_id'] ?? 0]);
+    $period = one('SELECT * FROM periods WHERE id=? AND school_year_id=?', [$periodId, $class['school_year_id'] ?? 0]);
     if (!$class || !$period) {
         http_response_code(404);
         exit('Bulletins introuvables');
@@ -102,36 +102,36 @@ function render_bulletin_batch_pdf(): never
     $students = rows('SELECT s.id FROM enrollments e JOIN students s ON s.id=e.student_id WHERE e.class_id=? AND s.active=1 ORDER BY s.last_name,s.first_name', [$classId]);
     $articles = '';
     foreach ($students as $item) {
-        $student = document_student((int)$item['id'], $classId);
+        $student = document_student((int) $item['id'], $classId);
         if ($student) {
             $articles .= capture_document_article(fn () => render_bulletin_article($student, $period, $classId, true));
         }
     }
-    stream_school_pdf('Bulletins '.$class['level'], $articles, 'bulletins_'.preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $class['level'])).'.pdf');
+    stream_school_pdf('Bulletins ' . $class['level'], $articles, 'bulletins_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $class['level'])) . '.pdf');
 }
 
 function render_report_batch_pdf(): never
 {
     require_direction();
-    $classId = (int)($_GET['class_id'] ?? 0);
-    $periodId = (int)($_GET['period_id'] ?? 0);
+    $classId = (int) ($_GET['class_id'] ?? 0);
+    $periodId = (int) ($_GET['period_id'] ?? 0);
     if (!can_manage_class($classId)) {
         http_response_code(403);
         exit('Accès interdit');
     }
     $class = one('SELECT c.*,y.name year_name FROM classes c JOIN school_years y ON y.id=c.school_year_id WHERE c.id=?', [$classId]);
-    $period = one('SELECT * FROM periods WHERE id=? AND school_year_id=?', [$periodId,$class['school_year_id'] ?? 0]);
+    $period = one('SELECT * FROM periods WHERE id=? AND school_year_id=?', [$periodId, $class['school_year_id'] ?? 0]);
     if (!$class || !$period) {
         http_response_code(404);
         exit('Relevés introuvables');
-    }[$from,$to] = report_dates($period);
+    }[$from, $to] = report_dates($period);
     $students = rows('SELECT s.id FROM enrollments e JOIN students s ON s.id=e.student_id WHERE e.class_id=? AND s.active=1 ORDER BY s.last_name,s.first_name', [$classId]);
     $articles = '';
     foreach ($students as $item) {
-        $student = document_student((int)$item['id'], $classId);
+        $student = document_student((int) $item['id'], $classId);
         if ($student) {
             $articles .= capture_document_article(fn () => render_report_article($student, $period, $classId, $from, $to, true));
         }
     }
-    stream_school_pdf('Relevés '.$class['level'], $articles, 'releves_'.preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $class['level'])).'.pdf');
+    stream_school_pdf('Relevés ' . $class['level'], $articles, 'releves_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT', $class['level'])) . '.pdf');
 }

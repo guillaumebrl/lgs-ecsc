@@ -24,8 +24,8 @@ function render_assessment_gradebook_page(): never
         exit('Évaluation introuvable');
     }
 
-    $fallbackReturn = '?page=grade-notebook&course_id='.(int)$assessment['course_id'].'&period='.(int)$assessment['period_id'];
-    $requestedReturn = (string)($_GET['return_to'] ?? '');
+    $fallbackReturn = '?page=grade-notebook&course_id=' . (int) $assessment['course_id'] . '&period=' . (int) $assessment['period_id'];
+    $requestedReturn = (string) ($_GET['return_to'] ?? '');
     $returnTo = str_starts_with($requestedReturn, '?page=grade-notebook') ? $requestedReturn : $fallbackReturn;
 
     $students = rows(

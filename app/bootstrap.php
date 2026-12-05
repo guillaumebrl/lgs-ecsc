@@ -34,12 +34,26 @@ function db(): PDO
     if ($pdo instanceof PDO) {
         return $pdo;
     }
-    $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', env('DB_HOST', 'localhost'), env('DB_PORT', '3306'), env('DB_DATABASE', 'school_app'));
-    $pdo = new PDO($dsn, env('DB_USERNAME', 'root'), env('DB_PASSWORD', ''), [
+    $options = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
+    ];
+    // SQLite est réservé aux tests automatisés : la production utilise MySQL/MariaDB.
+    if (env('APP_ENV') === 'testing' && env('DB_CONNECTION') === 'sqlite') {
+        $pdo = new PDO('sqlite:' . env('DB_DATABASE', ':memory:'), null, null, $options);
+        $pdo->exec('PRAGMA foreign_keys = ON');
+
+        return $pdo;
+    }
+    $dsn = sprintf(
+        'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+        env('DB_HOST', 'localhost'),
+        env('DB_PORT', '3306'),
+        env('DB_DATABASE', 'school_app')
+    );
+    $pdo = new PDO($dsn, env('DB_USERNAME', 'root'), env('DB_PASSWORD', ''), $options);
+
     return $pdo;
 }
 
@@ -50,11 +64,11 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 function e(mixed $value): string
 {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 function period_status_label(string $status): string
 {
-    return match($status) {
+    return match ($status) {
         'draft' => 'Préparation',
         'open' => 'Ouvert',
         'closed' => 'Fermé',
@@ -65,7 +79,7 @@ function period_status_label(string $status): string
 
 function grade_status_label(?string $status): string
 {
-    return match($status) {
+    return match ($status) {
         'absent' => 'Absent',
         'excused' => 'Dispensé',
         'missing' => 'Non rendu',
@@ -77,14 +91,14 @@ function grade_status_label(?string $status): string
 
 function display_decimal(mixed $value, int $precision = 2): string
 {
-    $formatted = number_format((float)$value, max(0, $precision), '.', '');
+    $formatted = number_format((float) $value, max(0, $precision), '.', '');
     $trimmed = rtrim(rtrim($formatted, '0'), '.');
     return str_replace('.', ',', $trimmed === '' ? '0' : $trimmed);
 }
 
 function input_decimal(mixed $value, int $precision = 2): string
 {
-    $trimmed = rtrim(rtrim(number_format((float)$value, max(0, $precision), '.', ''), '0'), '.');
+    $trimmed = rtrim(rtrim(number_format((float) $value, max(0, $precision), '.', ''), '0'), '.');
     return $trimmed === '' ? '0' : $trimmed;
 }
 
@@ -96,8 +110,8 @@ function weighted_subject_average(array $summary): ?float
         if ($subject['average'] === null) {
             continue;
         }
-        $coefficient = max(0.0, (float)($subject['assignment_coefficient'] ?? 1));
-        $weightedTotal += (float)$subject['average'] * $coefficient;
+        $coefficient = max(0.0, (float) ($subject['assignment_coefficient'] ?? 1));
+        $weightedTotal += (float) $subject['average'] * $coefficient;
         $coefficientTotal += $coefficient;
     }
     return $coefficientTotal > 0 ? $weightedTotal / $coefficientTotal : null;
@@ -191,14 +205,7 @@ function require_school_life_mode(): void
         exit('Accès interdit');
     }
 }
-function require_capability(string $capability): void
-{
-    require_login();
-    if (!has_capability($capability)) {
-        http_response_code(403);
-        exit('Accès interdit');
-    }
-}
+
 function refresh_session_user(): void
 {
     if (!user()) {

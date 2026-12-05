@@ -1,6 +1,10 @@
 /.env
 /storage/logs/*.log
 /storage/bulletins/*.html
+/storage/exchanges/*
+!/storage/exchanges/.htaccess
+/storage/official/*
+!/storage/official/.htaccess
 .DS_Store
 *.zip
 __pycache__/

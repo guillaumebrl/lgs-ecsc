@@ -9,6 +9,7 @@ function render_search_page(): never
     $students = [];
     $assessments = [];
     $families = [];
+    $adults = [];
 
     if (mb_strlen($query) >= 2) {
         $like = '%' . $query . '%';
@@ -33,6 +34,14 @@ function render_search_page(): never
             );
             $assessments = array_values(array_filter($allAssessments, fn (array $item): bool => can_manage_course((int) $item['course_id'])));
         }
+        if (can_view_association()) {
+            $adults = rows(
+                'SELECT id,title,first_name,last_name,email,city FROM guardians
+                 WHERE active=1 AND (first_name LIKE ? OR last_name LIKE ? OR birth_name LIKE ? OR email LIKE ?)
+                 ORDER BY last_name,first_name LIMIT 20',
+                [$like, $like, $like, $like]
+            );
+        }
         if (management_mode_active()) {
             $families = rows(
                 'SELECT id,family_label,city FROM families WHERE family_label LIKE ? OR city LIKE ? ORDER BY family_label LIMIT 20',
@@ -45,7 +54,7 @@ function render_search_page(): never
     <section class="panel search-hero">
         <form method="get" role="search">
             <input type="hidden" name="page" value="search">
-            <label for="global-search">Élève, évaluation, famille ou niveau</label>
+            <label for="global-search">Élève, adulte, évaluation, famille ou niveau</label>
             <div class="search-command"><input id="global-search" name="q" value="<?= e($query) ?>" minlength="2" autofocus placeholder="Saisissez au moins 2 caractères"><button>Rechercher</button></div>
         </form>
     </section>
@@ -59,6 +68,14 @@ function render_search_page(): never
             <?php if ($assessments): ?><section class="panel"><div class="panel-head"><h2>Évaluations</h2><span class="badge"><?= count($assessments) ?></span></div>
                 <?php foreach ($assessments as $assessment): ?><a class="result-row" href="?page=gradebook&amp;id=<?= $assessment['id'] ?>"><span><strong><?= e($assessment['title']) ?></strong><small><?= e($assessment['level'] . ' · ' . $assessment['subject']) ?> · <?= date('d/m/Y', strtotime($assessment['assessment_date'])) ?></small></span><span aria-hidden="true">→</span></a><?php endforeach; ?>
             </section><?php endif; ?>
+            <?php if ($adults): ?>
+                <section class="panel">
+                    <div class="panel-head"><h2>Adultes de l’annuaire</h2><span class="badge"><?= count($adults) ?></span></div>
+                    <?php foreach ($adults as $adult): ?>
+                        <a class="result-row" href="?page=adult&amp;id=<?= (int) $adult['id'] ?>"><span><strong><?= e(adult_display_name($adult, true)) ?></strong><small><?= e($adult['email'] ?: ($adult['city'] ?: '')) ?></small></span><span aria-hidden="true">›</span></a>
+                    <?php endforeach; ?>
+                </section>
+            <?php endif; ?>
             <?php if ($families): ?><section class="panel"><div class="panel-head"><h2>Familles</h2><span class="badge"><?= count($families) ?></span></div>
                 <?php foreach ($families as $family): ?><a class="result-row" href="?page=families&amp;family_id=<?= $family['id'] ?>"><span><strong><?= e($family['family_label']) ?></strong><small><?= e($family['city'] ?: 'Ville non renseignée') ?></small></span><span aria-hidden="true">→</span></a><?php endforeach; ?>
             </section><?php endif; ?>
