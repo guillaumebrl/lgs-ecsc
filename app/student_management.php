@@ -350,18 +350,11 @@ function render_student_management_page(): never
 
 function render_student_section_nav(string $active): void
 {
-    $links = [
-        'students' => 'Élèves',
-        'families' => 'Familles et responsables légaux',
-        'student-management' => 'Supprimer ou restaurer un élève',
-    ];
-    ?>
-    <nav class="student-section-nav" aria-label="Gestion des élèves">
-        <?php foreach ($links as $page => $label): ?>
-            <a class="button <?= $page === $active ? '' : 'secondary' ?>" href="?page=<?= e($page) ?>" <?= $page === $active ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
-        <?php endforeach; ?>
-    </nav>
-    <?php
+    render_workspace_tabs('Gestion des élèves', [
+        'students' => ['Élèves', ['page' => 'students']],
+        'families' => ['Familles et responsables légaux', ['page' => 'families']],
+        'student-management' => ['Supprimer ou restaurer un élève', ['page' => 'student-management']],
+    ], $active);
 }
 
 /**

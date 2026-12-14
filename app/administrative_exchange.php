@@ -453,14 +453,12 @@ function render_exchange_nav(string $active): void
         'dispatches' => 'Envois officiels',
         'organizations' => 'Organismes',
     ];
-    ?>
-    <nav class="module-tabs" aria-label="Échanges administratifs">
-        <?php foreach ($tabs as $tab => $label): ?>
-            <a class="button <?= $active === $tab ? '' : 'secondary' ?>" href="?page=administrative-exchange&amp;tab=<?= $tab ?>"><?= e($label) ?></a>
-        <?php endforeach; ?>
-        <a class="button secondary push-right" href="?page=association&amp;tab=directory">Annuaire</a>
-    </nav>
-    <?php
+    $links = [];
+    foreach ($tabs as $tab => $label) {
+        $links[$tab] = [$label, ['page' => 'administrative-exchange', 'tab' => $tab]];
+    }
+    $links['directory'] = ['Annuaire', ['page' => 'association', 'tab' => 'directory']];
+    render_workspace_tabs('Échanges administratifs', $links, $active);
 }
 
 function render_administrative_exchange_page(): never

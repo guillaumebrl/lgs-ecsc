@@ -39,25 +39,26 @@ function handle_login_page(): never
     <html lang="fr">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Connexion — lgs-ecsc</title>
         <link rel="stylesheet" href="assets/app.css">
         <link rel="stylesheet" href="assets/branding.css">
         <link rel="stylesheet" href="assets/password-toggle.css?v=105">
-        <script src="assets/app.js?v=105" defer></script>
+        <link rel="stylesheet" href="assets/registre.css?v=2" media="screen">
+        <script src="assets/app.js?v=108" defer></script>
     </head>
-    <body class="login-body">
+    <body class="login-body registre">
     <main class="login-card">
         <img
             class="login-logo"
             src="assets/logo-sainte-charlotte.png"
-            alt="Logo École et Collège Sainte Charlotte"
+            alt="École et Collège Sainte Charlotte"
+            width="72" height="72"
         >
-        <p class="eyebrow">Portail pédagogique</p>
-        <h1>Bienvenue</h1>
+        <h1>Connexion</h1>
         <p class="muted">Connectez-vous avec votre identifiant ou votre adresse e-mail.</p>
         <?php if ($error !== null): ?>
-            <div class="alert error"><?= e($error) ?></div>
+            <div class="alert error" role="alert"><?= e($error) ?></div>
         <?php endif; ?>
         <form method="post">
             <input type="hidden" name="_token" value="<?= csrf() ?>">

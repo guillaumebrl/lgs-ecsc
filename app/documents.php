@@ -49,10 +49,10 @@ function render_documents_page(): never
     ?>
     <link rel="stylesheet" href="assets/student-management.css?v=29">
     <link rel="stylesheet" href="assets/direction.css?v=30">
-    <nav class="student-section-nav">
-        <a class="button <?= $section === 'bulletins' ? '' : 'secondary' ?>" href="?page=documents&amp;section=bulletins">Bulletins</a>
-        <a class="button <?= $section === 'reports' ? '' : 'secondary' ?>" href="?page=documents&amp;section=reports">Relevés de notes</a>
-    </nav>
+    <?php render_workspace_tabs('Documents', [
+        'bulletins' => ['Bulletins', ['page' => 'documents', 'section' => 'bulletins']],
+        'reports' => ['Relevés de notes', ['page' => 'documents', 'section' => 'reports']],
+    ], $section); ?>
     <section class="panel direction-filters">
         <form method="get">
             <input type="hidden" name="page" value="documents"><input type="hidden" name="section" value="<?= e($section) ?>">

@@ -32,17 +32,18 @@ function association_tabs(): array
 
 function render_association_nav(string $active, string $date = ''): void
 {
-    $suffix = $date !== '' ? '&amp;date=' . e($date) : '';
-    ?>
-    <nav class="module-tabs" aria-label="Association">
-        <?php foreach (association_tabs() as $tab => $label): ?>
-            <a class="button <?= $active === $tab ? '' : 'secondary' ?>" href="?page=association&amp;tab=<?= e($tab) . $suffix ?>"><?= e($label) ?></a>
-        <?php endforeach; ?>
-        <?php if (can_manage_exchanges()): ?>
-            <a class="button secondary push-right" href="?page=administrative-exchange">Échanges administratifs</a>
-        <?php endif; ?>
-    </nav>
-    <?php
+    $links = [];
+    foreach (association_tabs() as $tab => $label) {
+        $params = ['page' => 'association', 'tab' => $tab];
+        if ($date !== '') {
+            $params['date'] = $date;
+        }
+        $links[$tab] = [$label, $params];
+    }
+    if (can_manage_exchanges()) {
+        $links['exchange'] = ['Échanges administratifs', ['page' => 'administrative-exchange']];
+    }
+    render_workspace_tabs('Association', $links, $active);
 }
 
 /**

@@ -21,7 +21,13 @@ function render_structure_page(): never
     $selectedClassId = (int) ($_GET['class_id'] ?? ($classes[0]['id'] ?? 0));
     header_html('Organisation scolaire');
     ?><link rel="stylesheet" href="assets/structure.css?v=107">
-    <nav class="structure-tabs"><?php foreach (['years' => 'Années & périodes', 'classes' => 'Classes', 'groups' => 'Groupes', 'subjects' => 'Matières', 'assignments' => 'Affectations'] as $key => $label):?><a class="<?=$section === $key ? 'active' : ''?>" href="?page=structure&section=<?=$key?>"><?=e($label)?></a><?php endforeach?></nav>
+    <?php render_workspace_tabs('Organisation scolaire', [
+        'years' => ['Années et périodes', ['page' => 'structure', 'section' => 'years']],
+        'classes' => ['Classes', ['page' => 'structure', 'section' => 'classes']],
+        'groups' => ['Groupes', ['page' => 'structure', 'section' => 'groups']],
+        'subjects' => ['Matières', ['page' => 'structure', 'section' => 'subjects']],
+        'assignments' => ['Affectations', ['page' => 'structure', 'section' => 'assignments']],
+    ], $section); ?>
     <?php if ($section === 'years'):?>
       <?php if (is_admin()):?><form class="panel" method="post"><div class="panel-head"><div><p class="eyebrow">Référence de l’établissement</p><h2>Année scolaire active</h2><p class="muted">Elle détermine les niveaux, affectations et carnets de notes proposés.</p></div><button>Définir comme active</button></div><input type="hidden" name="_token" value="<?=csrf()?>"><input type="hidden" name="action" value="set_active_year"><label>Année active<select required name="year_id"><?php foreach ($years as $year):?><option value="<?=$year['id']?>" <?=$year['active'] ? 'selected' : ''?>><?=e($year['name'])?></option><?php endforeach?></select></label></form><?php endif?>
       <?php render_school_years_section($years, $periods, $subperiods);?>

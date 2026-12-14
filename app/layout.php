@@ -41,6 +41,18 @@ function render_workspace_nav_group(string $title, array $items): void
     <?php
 }
 
+function render_workspace_tabs(string $label, array $links, string $active): void
+{
+    ?>
+    <nav class="workspace-tabs" aria-label="<?= e($label) ?>">
+        <?php foreach ($links as $key => [$text, $params]): ?>
+            <a href="?<?= e(http_build_query($params, '', '&', PHP_QUERY_RFC3986)) ?>"
+                <?= $key === $active ? 'aria-current="page"' : '' ?>><?= e($text) ?></a>
+        <?php endforeach; ?>
+    </nav>
+    <?php
+}
+
 function header_html(string $title): void
 {
     global $settings, $flash;
@@ -65,7 +77,7 @@ function header_html(string $title): void
         <link rel="stylesheet" href="assets/unified-ui.css?v=111">
         <link rel="stylesheet" href="assets/password-toggle.css?v=110">
         <link rel="stylesheet" href="assets/association.css?v=3">
-        <link rel="stylesheet" href="assets/registre.css?v=1" media="screen">
+        <link rel="stylesheet" href="assets/registre.css?v=2" media="screen">
     </head>
     <body class="registre">
     <a class="workspace-skip" href="#workspace-main">Aller au contenu</a>
@@ -126,7 +138,7 @@ function footer_html(): void
         <span class="settings-marker" data-comment-limit="<?= e($settings['comment_max_length'] ?? 500) ?>" hidden></span>
         <footer>lgs-ecsc · gestion scolaire sécurisée</footer>
     </main>
-    <script src="assets/app.js?v=107"></script>
+    <script src="assets/app.js?v=108"></script>
     <script src="assets/association.js?v=3"></script>
     </body>
     </html>

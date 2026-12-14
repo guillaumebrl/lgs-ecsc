@@ -96,7 +96,7 @@ function render_assessment_gradebook_page(): never
                         <td><strong><?= e($student['last_name'] . ' ' . $student['first_name']) ?></strong></td>
                         <td>
                             <input
-                                aria-label="Note de <?= e($student['first_name']) ?>"
+                                aria-label="Note de <?= e($student['first_name'] . ' ' . $student['last_name']) ?>"
                                 type="number"
                                 min="0"
                                 max="<?= e($assessment['scale']) ?>"
@@ -106,7 +106,7 @@ function render_assessment_gradebook_page(): never
                             >
                         </td>
                         <td>
-                            <select name="students[<?= $student['id'] ?>][status]">
+                            <select name="students[<?= $student['id'] ?>][status]" aria-label="Statut de <?= e($student['first_name'] . ' ' . $student['last_name']) ?>">
                                 <option value="">Noté</option>
                                 <?php foreach (grade_status_labels() as $value => $label): ?>
                                     <option

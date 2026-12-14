@@ -57,9 +57,26 @@ function render_dashboard_page(): never
         $tasks[] = ['count' => $missingFamilies, 'label' => 'élève' . ($missingFamilies > 1 ? 's' : '') . ' sans famille rattachée', 'href' => '?page=students&status=missing-family', 'action' => 'Compléter les dossiers'];
     }
     header_html('Tableau de bord');?>
-    <section class="hero"><div><span class="badge">Année en cours · <?=e($year)?></span><h2>Bonjour, <?=e(user()['first_name'] ?: explode(' ', user()['name'])[0])?>.</h2><p>Retrouvez les informations correspondant à vos fonctions dans l’établissement.</p></div><?php if (has_capability('can_teach') || has_capability('can_be_principal')):?><a class="button light" href="?page=grades">Évaluations et notes →</a><?php endif?></section>
+    <section class="dashboard-context" aria-label="Année scolaire actuelle">
+        <p>Année scolaire <strong><?= e($year) ?></strong></p>
+        <?php if (has_capability('can_teach') || has_capability('can_be_principal')): ?>
+            <a class="button secondary" href="?page=grades">Évaluations et notes</a>
+        <?php endif; ?>
+    </section>
     <?php if (!is_admin() && count(array_filter([has_capability('can_teach'), has_capability('can_be_principal'), has_capability('can_direction')])) > 1): ?><form class="panel work-mode-form" method="post"><input type="hidden" name="_token" value="<?= csrf() ?>"><input type="hidden" name="action" value="set_work_modes"><input type="hidden" name="return_to" value="index.php?page=dashboard"><div class="work-mode-copy"><p class="eyebrow">Mode de travail</p><h2>Utiliser l’application en tant que</h2><p class="muted">Le menu et les actions sont adaptés à la fonction sélectionnée.</p></div><label>Fonction active<select name="work_mode"><?php if (has_capability('can_teach')): ?><option value="teacher" <?= active_work_mode() === 'teacher' ? 'selected' : '' ?>>Enseignant</option><?php endif; ?><?php if (has_capability('can_be_principal')): ?><option value="principal" <?= active_work_mode() === 'principal' ? 'selected' : '' ?>>Professeur principal / instituteur</option><?php endif; ?><?php if (has_capability('can_direction')): ?><option value="direction" <?= active_work_mode() === 'direction' ? 'selected' : '' ?>>Direction</option><?php endif; ?></select></label><button>Appliquer</button></form><?php endif; ?>
-    <?php if ($tasks): ?><section class="panel task-center"><div class="panel-head"><div><p class="eyebrow">À faire maintenant</p><h2>Actions prioritaires</h2></div></div><div class="task-grid"><?php foreach ($tasks as $task): ?><a class="task-card" href="<?= e($task['href']) ?>"><?php if ($task['count'] !== null): ?><strong><?= $task['count'] ?></strong><?php endif; ?><span><?= e($task['label']) ?></span><b><?= e($task['action']) ?> →</b></a><?php endforeach; ?></div></section><?php endif; ?>
+    <?php if ($tasks): ?>
+        <section class="panel" aria-labelledby="dashboard-tasks">
+            <h2 id="dashboard-tasks">Actions prioritaires</h2>
+            <ul class="dashboard-task-list">
+                <?php foreach ($tasks as $task): ?>
+                    <li><a href="<?= e($task['href']) ?>">
+                        <span><?= $task['count'] === null ? '' : '<strong>' . (int) $task['count'] . '</strong> ' ?><?= e($task['label']) ?></span>
+                        <span class="dashboard-task-action"><?= e($task['action']) ?></span>
+                    </a></li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
     <?php if ($responsibilities):?><section class="panel responsibility-panel"><p class="eyebrow">Responsabilité pédagogique</p><h2>Mes qualités et niveaux de responsabilité</h2><div class="responsibility-list"><?php foreach ($responsibilities as $responsibility):$quality = $responsibility['education_stage'] === 'middle' ? 'Professeur principal' : 'Instituteur';?><span class="tag"><strong><?=e($quality)?></strong> · <?=e($responsibility['level'])?></span><?php endforeach?></div></section><?php endif?>
     <section class="stats"><?php foreach ($stats as $label => $value):?><article><span><?=e($label)?></span><strong><?=e($value)?></strong></article><?php endforeach?></section>
     <section class="panel"><div class="panel-head"><div><p class="eyebrow">Activité pédagogique</p><h2><?=direction_mode_active() || principal_mode_active() ? 'Dernières évaluations accessibles' : 'Mes dernières évaluations'?></h2></div></div><div class="table-wrap"><table><thead><tr><th>Évaluation</th><th>Niveau</th><th>Matière</th><th>Date</th><th>Auteur</th></tr></thead><tbody><?php foreach ($recent as $item):?><tr><td><a href="?page=gradebook&amp;id=<?=$item['id']?>"><?=e($item['title'])?></a></td><td><?=e($item['class_name'])?></td><td><?=e($item['subject'])?></td><td><?=date('d/m/Y', strtotime($item['assessment_date']))?></td><td><?=e($item['author'])?></td></tr><?php endforeach?><?php if (!$recent):?><tr><td colspan="5" class="empty">Aucune évaluation accessible.</td></tr><?php endif?></tbody></table></div></section>
