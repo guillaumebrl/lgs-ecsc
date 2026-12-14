@@ -17,9 +17,39 @@ function nav_active(string $name): string
     return in_array($page, $activePages, true) ? 'active' : '';
 }
 
+function render_workspace_nav_group(string $title, array $items): void
+{
+    global $page;
+    $items = array_filter($items, static fn (array $item): bool => $item[2]);
+    if (!$items) {
+        return;
+    }
+    ?>
+    <div class="workspace-nav-group">
+        <p><?= e($title) ?></p>
+        <?php foreach ($items as $route => [$label, $icon]): ?>
+            <?php
+            $destination = $route === 'exchange' ? 'administrative-exchange' : $route;
+            $active = nav_active($route) === 'active';
+            ?>
+            <a href="<?= $route === 'dashboard' ? 'index.php' : '?page=' . e($destination) ?>"
+                <?php if ($active): ?>class="active" aria-current="<?= $page === $destination ? 'page' : 'location' ?>"<?php endif; ?>>
+                <i class="bi bi-<?= e($icon) ?>" aria-hidden="true"></i><span><?= e($label) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+    <?php
+}
+
 function header_html(string $title): void
 {
     global $settings, $flash;
+    $modeLabel = match (active_work_mode()) {
+        'admin' => 'Administration',
+        'direction' => 'Direction',
+        'principal' => 'Professeur principal / instituteur',
+        default => has_capability('can_teach') ? 'Enseignement' : account_qualifications(user()),
+    };
     ?>
     <!doctype html>
     <html lang="fr">
@@ -35,61 +65,56 @@ function header_html(string $title): void
         <link rel="stylesheet" href="assets/unified-ui.css?v=111">
         <link rel="stylesheet" href="assets/password-toggle.css?v=110">
         <link rel="stylesheet" href="assets/association.css?v=3">
+        <link rel="stylesheet" href="assets/registre.css?v=1" media="screen">
     </head>
-    <body>
+    <body class="registre">
+    <a class="workspace-skip" href="#workspace-main">Aller au contenu</a>
     <aside class="sidebar">
-        <a class="brand" href="index.php">
-            <img class="brand-logo" src="assets/logo-sainte-charlotte.png" alt="Logo Sainte Charlotte">
-            <strong>lgs-ecsc</strong>
-        </a>
-        <nav>
-            <a class="<?= nav_active('dashboard') ?>" href="index.php">⌂ <span>Tableau de bord</span></a>
-            <?php if (management_mode_active()): ?>
-                <a class="<?= nav_active('students') ?>" href="?page=students">♙ <span>Élèves</span></a>
-            <?php endif; ?>
-            <a class="<?= nav_active('my-students') ?>" href="?page=my-students">♙ <span>Mes élèves</span></a>
-            <a class="<?= nav_active('grades') ?>" href="?page=grades">▦ <span>Évaluations</span></a>
-            <?php if (principal_mode_active() || direction_mode_active()): ?>
-                <a class="<?= nav_active('council') ?>" href="?page=council">◫ <span>Conseil</span></a>
-                <a class="<?= nav_active('documents') ?>" href="?page=documents">✓ <span>Documents</span></a>
-            <?php endif; ?>
-            <?php if (school_life_mode_active()): ?>
-                <a class="<?= nav_active('school-life') ?>" href="?page=school-life">◷ <span>Vie scolaire</span></a>
-            <?php endif; ?>
-            <?php if (management_mode_active()): ?>
-                <a class="<?= nav_active('structure') ?>" href="?page=structure">◇ <span>Organisation</span></a>
-            <?php endif; ?>
-            <?php if (can_view_association()): ?>
-                <a class="<?= nav_active('association') ?>" href="?page=association">♧ <span>Association</span></a>
-            <?php endif; ?>
-            <?php if (can_manage_exchanges()): ?>
-                <a class="<?= nav_active('exchange') ?>" href="?page=administrative-exchange">⇄ <span>Échanges administratifs</span></a>
-            <?php endif; ?>
-            <?php if (is_admin()): ?>
-                <a class="<?= nav_active('users') ?>" href="?page=users">♧ <span>Comptes</span></a>
-                <a class="<?= nav_active('settings') ?>" href="?page=settings">⚙ <span>Réglages</span></a>
-            <?php endif; ?>
-        </nav>
-        <div class="sidebar-user">
-            <small><?= e(is_admin() ? 'Administrateur' : account_qualifications(user())) ?></small>
-            <strong><?= e(user()['name']) ?></strong>
-            <a href="?page=change-password">Changer mon mot de passe</a>
-            <a href="?page=logout">Se déconnecter</a>
+        <div class="workspace-brand-row">
+            <a class="brand" href="index.php">
+                <img class="brand-logo" src="assets/logo-sainte-charlotte.png" alt="" width="44" height="44">
+                <strong><?= e($settings['school_name'] ?: 'Sainte Charlotte') ?></strong>
+            </a>
+            <button type="button" class="workspace-menu-toggle" aria-controls="workspace-menu" aria-expanded="false" hidden>
+                <i class="bi bi-list" aria-hidden="true"></i> Menu
+            </button>
+        </div>
+        <div id="workspace-menu" class="workspace-menu">
+            <nav aria-label="Navigation principale">
+                <?php render_workspace_nav_group('Scolarité', [
+                    'dashboard' => ['Tableau de bord', 'house', true],
+                    'students' => ['Élèves', 'people', management_mode_active()],
+                    'my-students' => ['Mes élèves', 'person-lines-fill', true],
+                    'grades' => ['Évaluations', 'journal-check', true],
+                    'council' => ['Conseil', 'clipboard-check', principal_mode_active() || direction_mode_active()],
+                    'documents' => ['Documents', 'file-earmark-text', principal_mode_active() || direction_mode_active()],
+                    'school-life' => ['Vie scolaire', 'clock-history', school_life_mode_active()],
+                ]); ?>
+                <?php render_workspace_nav_group('Établissement', [
+                    'structure' => ['Organisation', 'diagram-3', management_mode_active()],
+                    'association' => ['Association', 'people-fill', can_view_association()],
+                    'exchange' => ['Échanges administratifs', 'arrow-left-right', can_manage_exchanges()],
+                    'users' => ['Comptes', 'person-gear', is_admin()],
+                    'settings' => ['Réglages', 'gear', is_admin()],
+                ]); ?>
+            </nav>
+            <details class="workspace-account">
+                <summary><strong><?= e(user()['name']) ?></strong><span><?= e($modeLabel) ?></span></summary>
+                <a href="?page=change-password">Changer mon mot de passe</a>
+                <a href="?page=logout">Se déconnecter</a>
+            </details>
         </div>
     </aside>
-    <main class="main">
+    <main class="main" id="workspace-main" tabindex="-1">
         <header class="topbar">
-            <div>
-                <p class="eyebrow"><?= e($settings['school_name']) ?></p>
-                <h1><?= e($title) ?></h1>
-            </div>
+            <h1><?= e($title) ?></h1>
             <div class="topbar-tools">
-                <a class="global-search-link" href="?page=search" aria-label="Rechercher dans l’application">⌕ <span>Rechercher</span></a>
+                <a class="global-search-link" href="?page=search"><i class="bi bi-search" aria-hidden="true"></i><span>Rechercher</span></a>
                 <div class="today"><?= date('d/m/Y') ?></div>
             </div>
         </header>
         <?php if ($flash): ?>
-            <div class="alert <?= e($flash['type']) ?>"><?= e($flash['message']) ?></div>
+            <div class="alert <?= e($flash['type']) ?>" role="<?= $flash['type'] === 'error' ? 'alert' : 'status' ?>"><?= e($flash['message']) ?></div>
         <?php endif; ?>
     <?php
 }
@@ -101,7 +126,7 @@ function footer_html(): void
         <span class="settings-marker" data-comment-limit="<?= e($settings['comment_max_length'] ?? 500) ?>" hidden></span>
         <footer>lgs-ecsc · gestion scolaire sécurisée</footer>
     </main>
-    <script src="assets/app.js?v=106"></script>
+    <script src="assets/app.js?v=107"></script>
     <script src="assets/association.js?v=3"></script>
     </body>
     </html>

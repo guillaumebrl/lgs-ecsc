@@ -98,6 +98,29 @@ document.querySelector('[data-filter-table]')?.addEventListener('input', event =
   const q = event.target.value.toLowerCase();
   document.querySelectorAll('[data-table] tbody tr').forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
 });
+const studentSearch = document.querySelector('[data-student-search]');
+if (studentSearch) {
+  const directory = studentSearch.closest('.registry-directory');
+  const studentRows = [...directory.querySelectorAll('[data-student-row]')];
+  const count = directory.querySelector('[data-student-count]');
+  const noResults = directory.querySelector('[data-student-no-results]');
+  const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{M}/gu, '');
+  const indexedRows = studentRows.map(row => [row, normalize([...row.cells].slice(0, 4)
+    .map(cell => cell.textContent.trim()).join(' '))]);
+  const filter = () => {
+    const terms = normalize(studentSearch.value.trim()).split(/\s+/);
+    let visible = 0;
+    for (const [row, text] of indexedRows) {
+      row.hidden = !terms.every(term => text.includes(term));
+      if (!row.hidden) visible++;
+    }
+    count.textContent = `${visible} élève${visible === 1 ? '' : 's'}`;
+    noResults.hidden = visible !== 0 || studentRows.length === 0;
+  };
+  studentSearch.addEventListener('input', filter);
+  filter();
+}
+
 document.querySelectorAll('table').forEach(table => {
   table.querySelectorAll('thead th').forEach((header, column) => {
     if (header.querySelector('[data-sort-column]')) return;
@@ -140,12 +163,12 @@ document.querySelectorAll('[data-sortable-table]').forEach(table => {
     });
     table.querySelectorAll('[data-sort-column]').forEach(item => {
       delete item.dataset.sortDirection;
-      item.setAttribute('aria-sort', 'none');
+      item.closest('th')?.removeAttribute('aria-sort');
       const indicator = item.querySelector('span');
       if (indicator) indicator.textContent = '↕';
     });
     button.dataset.sortDirection = direction;
-    button.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+    button.closest('th')?.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
     const indicator = button.querySelector('span');
     if (indicator) indicator.textContent = direction === 'asc' ? '↑' : '↓';
     groups.flat().concat(trailingRows).forEach(row => body.appendChild(row));
@@ -316,10 +339,6 @@ if (selectedClassId) document.querySelectorAll('[data-assignment-class]').forEac
     select.dispatchEvent(new Event('change'));
   }
 });
-document.querySelectorAll('.sidebar a[href="?page=grades"] span').forEach(label => { label.textContent = 'Évaluations'; });
-const studentsNavigationLink = document.querySelector('.sidebar a[href="?page=students"]');
-const schoolLifeNavigationLink = document.querySelector('.sidebar a[href="?page=school-life"]');
-if (studentsNavigationLink && schoolLifeNavigationLink) schoolLifeNavigationLink.after(studentsNavigationLink);
 if (new URLSearchParams(location.search).get('page') === 'school-life') {
   const scrollKey = 'lgs-school-life-scroll-position';
   const rememberScrollPosition = () => sessionStorage.setItem(scrollKey, String(window.scrollY));
@@ -348,8 +367,6 @@ if (new URLSearchParams(location.search).get('page') === 'school-life') {
 const commentLimit = Number(document.querySelector('.settings-marker')?.dataset.commentLimit || 500);
 document.querySelectorAll('textarea[name^="comments["]').forEach(textarea => textarea.maxLength = commentLimit);
 if (new URLSearchParams(location.search).get('page') === 'grade-notebook') {
-  document.querySelector('.sidebar a[href="?page=grades"]')?.classList.add('active');
-
   const notebookParams = new URLSearchParams(location.search);
   const notebookMode = notebookParams.get('notebook_mode');
   if (notebookMode === 'teacher') {
@@ -444,32 +461,24 @@ if (new URLSearchParams(location.search).get('page') === 'grade-notebook') {
   });
 }
 
-const sidebar = document.querySelector('.sidebar');
-if (sidebar) {
-  const menuButton = document.createElement('button');
-  menuButton.type = 'button';
-  menuButton.className = 'mobile-menu-toggle';
-  menuButton.setAttribute('aria-label', 'Ouvrir le menu');
-  menuButton.setAttribute('aria-expanded', 'false');
-  menuButton.innerHTML = '<i class="bi bi-list" aria-hidden="true"></i><span>Menu</span>';
-  sidebar.querySelector('.brand')?.after(menuButton);
-
-  const closeMenu = () => {
-    sidebar.classList.remove('mobile-menu-open');
-    document.body.classList.remove('mobile-navigation-open');
-    menuButton.setAttribute('aria-expanded', 'false');
-    menuButton.setAttribute('aria-label', 'Ouvrir le menu');
-    menuButton.innerHTML = '<i class="bi bi-list" aria-hidden="true"></i><span>Menu</span>';
+const workspaceMenu = document.querySelector('#workspace-menu');
+const workspaceToggle = document.querySelector('.workspace-menu-toggle');
+if (workspaceMenu && workspaceToggle) {
+  const compact = window.matchMedia('(max-width: 900px)');
+  const setMenu = open => {
+    workspaceMenu.hidden = !open;
+    workspaceToggle.setAttribute('aria-expanded', String(open));
   };
-  menuButton.addEventListener('click', () => {
-    const open = !sidebar.classList.contains('mobile-menu-open');
-    if (!open) return closeMenu();
-    sidebar.classList.add('mobile-menu-open');
-    document.body.classList.add('mobile-navigation-open');
-    menuButton.setAttribute('aria-expanded', 'true');
-    menuButton.setAttribute('aria-label', 'Fermer le menu');
-    menuButton.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i><span>Fermer</span>';
+  const syncMenu = () => {
+    workspaceToggle.hidden = !compact.matches;
+    setMenu(!compact.matches);
+  };
+  syncMenu();
+  compact.addEventListener('change', syncMenu);
+  workspaceToggle.addEventListener('click', () => setMenu(workspaceMenu.hidden));
+  workspaceToggle.closest('.sidebar').addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !compact.matches || workspaceMenu.hidden) return;
+    setMenu(false);
+    workspaceToggle.focus();
   });
-  sidebar.querySelectorAll('nav a,.sidebar-user a').forEach(link => link.addEventListener('click', closeMenu));
-  window.addEventListener('resize', () => { if (window.innerWidth > 620) closeMenu(); });
 }

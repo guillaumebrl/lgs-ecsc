@@ -356,9 +356,9 @@ function render_student_section_nav(string $active): void
         'student-management' => 'Supprimer ou restaurer un élève',
     ];
     ?>
-    <nav class="student-section-nav">
+    <nav class="student-section-nav" aria-label="Gestion des élèves">
         <?php foreach ($links as $page => $label): ?>
-            <a class="button <?= $page === $active ? '' : 'secondary' ?>" href="?page=<?= e($page) ?>"><?= e($label) ?></a>
+            <a class="button <?= $page === $active ? '' : 'secondary' ?>" href="?page=<?= e($page) ?>" <?= $page === $active ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
         <?php endforeach; ?>
     </nav>
     <?php
@@ -383,51 +383,65 @@ function render_students_page_with_birthdate(): never
         : rows('SELECT s.*,NULL class_name,NULL class_sort_order FROM students s WHERE s.active=1 ORDER BY s.last_name,s.first_name');
     $filters = ['all' => 'Tous les dossiers', 'missing-family' => 'Famille manquante', 'missing-ine' => 'INE manquant', 'unassigned' => 'Sans niveau'];
     $status = array_key_exists(get_string('status'), $filters) ? get_string('status') : 'all';
-    $students = array_values(array_filter($students, fn (array $student): bool => match ($status) {
-        'missing-family' => empty($student['family_id']),
-        'missing-ine' => empty($student['registration_number']),
-        'unassigned' => empty($student['class_name']),
-        default => true,
-    }));
+    $levels = array_values(array_unique(array_column($classes, 'name')));
+    $level = in_array(get_string('level'), $levels, true) ? get_string('level') : '';
+    $students = array_values(array_filter($students, fn (array $student): bool =>
+        ($level === '' || $student['class_name'] === $level) && match ($status) {
+            'missing-family' => empty($student['family_id']),
+            'missing-ine' => empty($student['registration_number']),
+            'unassigned' => empty($student['class_name']),
+            default => true,
+        }
+    ));
     header_html('Élèves');
     render_student_section_nav('students');
     ?>
-    <div class="two-col">
-        <section class="panel">
-            <div class="panel-head">
-                <div><p class="eyebrow">Répertoire</p><h2><?= count($students) ?> élève<?= count($students) > 1 ? 's' : '' ?></h2></div>
-                <input class="search" type="search" placeholder="Rechercher un élève…" data-filter-table>
+    <div class="registry-layout">
+        <section class="registry-surface registry-directory" aria-labelledby="student-directory-title">
+            <div class="registry-heading">
+                <div>
+                    <h2 id="student-directory-title">Répertoire</h2>
+                    <p class="registry-count" data-student-count role="status"><?= count($students) ?> élève<?= count($students) !== 1 ? 's' : '' ?></p>
+                </div>
+                <a class="button" href="#student-enrollment">Inscrire un élève</a>
             </div>
-            <form class="list-filter" method="get">
-                <input type="hidden" name="page" value="students">
-                <label><span class="sr-only">État du dossier</span><select name="status" data-auto-submit><?= select_options($filters, $status) ?></select></label>
-                <noscript><button>Filtrer</button></noscript>
-            </form>
-            <div class="table-wrap">
-                <table data-table data-sortable-table>
+            <div class="registry-toolbar">
+                <label for="student-search">Rechercher dans la liste
+                    <input id="student-search" type="search" placeholder="Nom, prénom, INE…" data-student-search autocomplete="off">
+                </label>
+                <form method="get" class="registry-filters">
+                    <input type="hidden" name="page" value="students">
+                    <label>Niveau<select name="level"><?= select_options(['' => 'Tous les niveaux'] + array_combine($levels, $levels), $level) ?></select></label>
+                    <label>État du dossier<select name="status"><?= select_options($filters, $status) ?></select></label>
+                    <button class="button secondary">Filtrer</button>
+                </form>
+            </div>
+            <p class="registry-scroll-hint" id="student-table-help">Faites défiler le tableau pour voir toutes les colonnes et les actions.</p>
+            <div class="table-wrap registry-table-wrap" role="region" aria-label="Tableau des élèves" aria-describedby="student-table-help" tabindex="0">
+                <table data-student-directory data-sortable-table>
                     <thead>
                     <tr>
-                        <th><button type="button" class="table-sort" data-sort-column="0">Élève <span aria-hidden="true">↕</span></button></th>
-                        <th>N° INE</th>
-                        <th><button type="button" class="table-sort" data-sort-column="2" data-sort-type="number">Niveau <span aria-hidden="true">↕</span></button></th>
-                        <th>Date de naissance</th>
-                        <th>Actions</th>
+                        <th scope="col"><button type="button" class="table-sort" data-sort-column="0">Élève <span aria-hidden="true">↕</span></button></th>
+                        <th scope="col"><button type="button" class="table-sort" data-sort-column="1" data-sort-type="number">Niveau <span aria-hidden="true">↕</span></button></th>
+                        <th scope="col">N° INE</th>
+                        <th scope="col">Date de naissance</th>
+                        <th scope="col">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
                     <?php foreach ($students as $student): ?>
-                        <tr>
+                        <tr data-student-row>
                             <td data-sort-value="<?= e($student['last_name'] . ' ' . $student['first_name']) ?>"><strong><a href="?page=student-profile&amp;id=<?= (int) $student['id'] ?>"><?= e($student['last_name'] . ' ' . $student['first_name']) ?></a></strong></td>
-                            <td><?= e($student['registration_number'] ?: 'En attente') ?></td>
                             <td data-sort-value="<?= e($student['class_sort_order'] ?? 9999) ?>"><?= e($student['class_name'] ?: 'Non affecté') ?></td>
+                            <td><?= e($student['registration_number'] ?: 'En attente') ?></td>
                             <td><?= $student['birth_date'] ? e(fr_date($student['birth_date'])) : 'Non renseignée' ?></td>
                             <td>
                                 <span class="table-actions">
-                                    <a class="icon-button" href="?page=student-detail&amp;id=<?= (int) $student['id'] ?>" title="Modifier" aria-label="Modifier"><i class="bi bi-pencil-square"></i></a>
+                                    <a class="icon-button" href="?page=student-detail&amp;id=<?= (int) $student['id'] ?>" title="Modifier" aria-label="Modifier le dossier de <?= e($student['first_name'] . ' ' . $student['last_name']) ?>"><i class="bi bi-pencil-square" aria-hidden="true"></i></a>
                                     <form method="post" onsubmit="return confirm('Archiver cet élève ? Il pourra être restauré ensuite.')">
                                         <?= form_action_fields('archive_student') ?>
                                         <input type="hidden" name="student_id" value="<?= (int) $student['id'] ?>">
-                                        <button class="icon-button danger" title="Archiver" aria-label="Archiver"><i class="bi bi-archive"></i></button>
+                                        <button class="icon-button danger" title="Archiver" aria-label="Archiver <?= e($student['first_name'] . ' ' . $student['last_name']) ?>"><i class="bi bi-archive" aria-hidden="true"></i></button>
                                     </form>
                                 </span>
                             </td>
@@ -436,13 +450,13 @@ function render_students_page_with_birthdate(): never
                     <?php if (!$students): ?>
                         <tr><td colspan="5" class="empty">Aucun élève pour ce filtre.</td></tr>
                     <?php endif; ?>
+                        <tr data-student-no-results hidden><td colspan="5" class="empty">Aucun élève ne correspond à la recherche.</td></tr>
                     </tbody>
                 </table>
             </div>
         </section>
-        <section class="sticky">
-            <form class="panel" method="post">
-                <p class="eyebrow">Création individuelle</p>
+        <aside class="registry-enrollment" aria-label="Inscription et import">
+            <form class="registry-surface registry-form" id="student-enrollment" method="post" tabindex="-1">
                 <h2>Inscrire un élève</h2>
                 <?= form_action_fields('add_student') ?>
                 <label>N° INE<input name="registration_number"></label>
@@ -457,21 +471,19 @@ function render_students_page_with_birthdate(): never
                 </label>
                 <button <?= $classes ? '' : 'disabled' ?>>Inscrire l’élève</button>
             </form>
-            <div class="panel family-entry">
-                <p class="eyebrow">Création familiale</p>
+            <div class="registry-surface registry-related">
                 <h2>Créer une famille avec ses enfants</h2>
                 <p>Ajoutez les responsables légaux, puis inscrivez un ou plusieurs enfants depuis le même dossier.</p>
                 <a class="button secondary" href="?page=families">Ouvrir les familles</a>
             </div>
             <?php if (can_manage_exchanges()): ?>
-                <div class="panel family-entry">
-                    <p class="eyebrow">Import</p>
+                <div class="registry-surface registry-related">
                     <h2>Importer depuis ONDE ou SIECLE</h2>
                     <p>Créez ou mettez à jour les élèves, responsables et inscriptions à partir des exports administratifs.</p>
                     <a class="button secondary" href="?page=administrative-exchange">Échanges administratifs</a>
                 </div>
             <?php endif; ?>
-        </section>
+        </aside>
     </div>
     <?php
     footer_html();
