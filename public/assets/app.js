@@ -329,9 +329,6 @@ if (new URLSearchParams(location.search).get('page') === 'school-life') {
   document.querySelectorAll('a[href*="page=school-life"][href*="student_id"]').forEach(link => {
     link.addEventListener('click', rememberScrollPosition);
   });
-  document.querySelectorAll('a[href*="page=school-life"][href*="edit_event"]').forEach(link => {
-    link.addEventListener('click', rememberScrollPosition);
-  });
   document.querySelectorAll('form').forEach(form => {
     const action = form.querySelector('input[name="action"]')?.value || '';
     if (['add_attendance', 'update_attendance', 'delete_attendance'].includes(action)) {
@@ -347,8 +344,6 @@ if (new URLSearchParams(location.search).get('page') === 'school-life') {
     }));
   }
 }
-const commentLimit = Number(document.querySelector('.settings-marker')?.dataset.commentLimit || 500);
-document.querySelectorAll('textarea[name^="comments["]').forEach(textarea => textarea.maxLength = commentLimit);
 if (new URLSearchParams(location.search).get('page') === 'grade-notebook') {
   const notebookParams = new URLSearchParams(location.search);
   const notebookMode = notebookParams.get('notebook_mode');

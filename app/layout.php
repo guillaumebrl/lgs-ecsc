@@ -133,12 +133,10 @@ function header_html(string $title): void
 
 function footer_html(): void
 {
-    global $settings;
     ?>
-        <span class="settings-marker" data-comment-limit="<?= e($settings['comment_max_length'] ?? 500) ?>" hidden></span>
         <footer>lgs-ecsc · gestion scolaire sécurisée</footer>
     </main>
-    <script src="assets/app.js?v=108"></script>
+    <script src="assets/app.js?v=109"></script>
     <script src="assets/association.js?v=3"></script>
     </body>
     </html>

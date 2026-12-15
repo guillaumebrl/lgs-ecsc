@@ -27,3 +27,24 @@
 .school-document>footer{position:absolute;left:0;right:0;bottom:0;margin:0;padding:0;color:#5f6873;font-size:6pt}.batch-document{page-break-after:always}.batch-document:last-child{page-break-after:auto}.comment-cell,.council-summary p{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
 @media(max-width:850px){.document-body{padding:8mm 12mm}.print-actions{width:186mm;max-width:none;margin:0 auto}.school-document{margin:0 auto}}
 @media print{@page{size:A4 portrait;margin:0}html,body.document-body{margin:0;padding:0;background:#fff}.print-actions{display:none}.school-document{margin:12mm;outline:0;box-shadow:none}.batch-document{page-break-after:always}.batch-document:last-child{page-break-after:auto}}
+
+
+.bulletin-document .direction-visa {
+  width: 44mm;
+  min-height: 12mm;
+  margin: 2mm 0 0 auto;
+  padding: 1.5mm;
+  border: 1px solid #2a5f91;
+  font-size: 8pt;
+  font-weight: 700;
+  break-inside: avoid;
+}
+
+@media print {
+  .bulletin-document:not(.dense-document):not(.very-dense-document):not(.maximum-density-document):not(.extreme-density-document) .direction-visa {
+    position: absolute;
+    right: 0;
+    bottom: 5mm;
+    margin: 0;
+  }
+}

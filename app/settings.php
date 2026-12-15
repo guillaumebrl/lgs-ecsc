@@ -68,16 +68,6 @@ function render_settings_page(): never
                 Décimales affichées
                 <input type="number" min="0" max="3" name="decimals" value="<?= e($settings['decimals']) ?>">
             </label>
-            <label>
-                Nombre maximal de caractères d’une appréciation
-                <input
-                    type="number"
-                    min="50"
-                    max="2000"
-                    name="comment_max_length"
-                    value="<?= e($settings['comment_max_length'] ?? 500) ?>"
-                >
-            </label>
             <button>Enregistrer</button>
         </form>
     </section>
