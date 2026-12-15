@@ -48,3 +48,14 @@
     margin: 0;
   }
 }
+
+.bulletin-table .bulletin-group-heading th {
+    width: auto;
+    background: #e6f0f9;
+    color: #1f4e78;
+    text-transform: none;
+}
+.bulletin-table tbody td.bulletin-group-comment {
+    background: #f4f8fc;
+    border-left: .25mm solid #d5e4f1;
+}

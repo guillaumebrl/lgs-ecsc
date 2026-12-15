@@ -33,7 +33,7 @@ function render_document_header(string $title, string $subtitle, array $student)
 
 function bulletin_data(int $studentId, int $classId, int $periodId): array
 {
-    $summary = rows("SELECT co.id course_id,s.name subject,co.assignment_coefficient,co.display_order,GROUP_CONCAT(DISTINCT u.name ORDER BY u.name SEPARATOR ', ') teachers,ROUND(SUM((g.score/a.scale*20)*a.coefficient)/NULLIF(SUM(a.coefficient),0),2) average,MAX(sc.comment) comment FROM courses co JOIN subjects s ON s.id=co.subject_id LEFT JOIN course_teachers ct ON ct.course_id=co.id LEFT JOIN users u ON u.id=ct.user_id LEFT JOIN assessments a ON a.course_id=co.id AND a.period_id=? LEFT JOIN grades g ON g.assessment_id=a.id AND g.student_id=? AND g.special_status IS NULL LEFT JOIN subject_comments sc ON sc.course_id=co.id AND sc.period_id=? AND sc.student_id=? WHERE co.class_id=? AND (co.class_group_id IS NULL OR EXISTS(SELECT 1 FROM group_students gs WHERE gs.group_id=co.class_group_id AND gs.student_id=?)) GROUP BY co.id,s.name,co.assignment_coefficient,co.display_order ORDER BY co.display_order,s.name", [$periodId, $studentId, $periodId, $studentId, $classId, $studentId]);
+    $summary = rows("SELECT co.id course_id,co.subject_id,s.name subject,co.assignment_coefficient,co.display_order,GROUP_CONCAT(DISTINCT u.name ORDER BY u.name SEPARATOR ', ') teachers,ROUND(SUM((g.score/a.scale*20)*a.coefficient)/NULLIF(SUM(a.coefficient),0),2) average,MAX(sc.comment) comment FROM courses co JOIN subjects s ON s.id=co.subject_id LEFT JOIN course_teachers ct ON ct.course_id=co.id LEFT JOIN users u ON u.id=ct.user_id LEFT JOIN assessments a ON a.course_id=co.id AND a.period_id=? LEFT JOIN grades g ON g.assessment_id=a.id AND g.student_id=? AND g.special_status IS NULL LEFT JOIN subject_comments sc ON sc.course_id=co.id AND sc.period_id=? AND sc.student_id=? WHERE co.class_id=? AND (co.class_group_id IS NULL OR EXISTS(SELECT 1 FROM group_students gs WHERE gs.group_id=co.class_group_id AND gs.student_id=?)) GROUP BY co.id,co.subject_id,s.name,co.assignment_coefficient,co.display_order ORDER BY co.display_order,s.name", [$periodId, $studentId, $periodId, $studentId, $classId, $studentId]);
     $classAverages = rows('SELECT co.id course_id,co.assignment_coefficient,g.student_id,ROUND(SUM((g.score/a.scale*20)*a.coefficient)/NULLIF(SUM(a.coefficient),0),2) average FROM courses co JOIN assessments a ON a.course_id=co.id AND a.period_id=? JOIN grades g ON g.assessment_id=a.id AND g.special_status IS NULL JOIN enrollments e ON e.student_id=g.student_id AND e.class_id=co.class_id WHERE co.class_id=? AND (co.class_group_id IS NULL OR EXISTS(SELECT 1 FROM group_students gs WHERE gs.group_id=co.class_group_id AND gs.student_id=g.student_id)) GROUP BY co.id,co.assignment_coefficient,g.student_id', [$periodId, $classId]);
     $byCourse = [];
     $byStudent = [];
@@ -75,17 +75,59 @@ function document_grade_number(float|string|null $value): string
     return rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
 }
 
+function bulletin_subject_sections(array $subjects, array $members): array
+{
+    $groupsBySubject = array_column($members, null, 'subject_id');
+    $sections = [];
+    foreach ($subjects as $subject) {
+        $group = $groupsBySubject[$subject['subject_id']] ?? null;
+        if ($group === null) {
+            $sections[] = ['group' => null, 'subjects' => [$subject]];
+            continue;
+        }
+        $key = 'group-' . $group['id'];
+        $sections[$key]['group'] = $group;
+        $sections[$key]['subjects'][] = $subject;
+    }
+    return array_values($sections);
+}
+
 function render_bulletin_article(array $student, array $period, int $classId, bool $batch = false): void
 {
     $data = bulletin_data((int) $student['id'], $classId, (int) $period['id']);
     $council = one('SELECT * FROM councils WHERE student_id=? AND class_id=? AND period_id=?', [$student['id'], $classId, $period['id']]);
+    $members = bulletin_group_members($classId, (int) $student['id'], (int) $period['id']);
+    $sections = bulletin_subject_sections($data['summary'], $members);
     $commentLength = mb_strlen((string) ($council['general_comment'] ?? ''));
-    foreach ($data['summary'] as $subject) {
-        $commentLength += mb_strlen((string) ($subject['comment'] ?? ''));
-    }
     $subjectCount = count($data['summary']);
+    foreach ($sections as $section) {
+        if ($section['group']) {
+            $subjectCount++;
+            $commentLength += mb_strlen((string) $section['group']['comment']);
+        } else {
+            $commentLength += mb_strlen((string) ($section['subjects'][0]['comment'] ?? ''));
+        }
+    }
     $density = ($subjectCount > 15 && $commentLength > 1800) || $commentLength > 3200 ? 'extreme-density-document' : ($subjectCount > 18 || $commentLength > 2200 ? 'maximum-density-document' : ($subjectCount > 15 || $commentLength > 1200 ? 'very-dense-document' : ($subjectCount > 11 || $commentLength > 500 ? 'dense-document' : '')));
-    ?><article class="school-document bulletin-document <?=$density?> <?=$batch ? 'batch-document' : ''?>"><?php render_document_header('Bulletin scolaire', $period['name'] . ' · ' . $student['year_name'], $student)?><table class="bulletin-table"><thead><tr><th>Matière / enseignant</th><th>Coef.</th><th>Moy.<br>élève</th><th>Min.<br>classe</th><th>Moy.<br>classe</th><th>Max.<br>classe</th><th>Appréciation</th></tr></thead><tbody><?php foreach ($data['summary'] as $subject):?><tr><td><strong><?=e($subject['subject'])?></strong><small><?=e($subject['teachers'] ?: 'Enseignant non renseigné')?></small></td><td class="number-cell"><?=number_format((float) $subject['assignment_coefficient'], 0, ',', ' ')?></td><td class="number-cell student-average"><?=document_number($subject['average'] !== null ? (float) $subject['average'] : null)?></td><td class="number-cell"><?=document_number($subject['class_min'])?></td><td class="number-cell"><?=document_number($subject['class_average'])?></td><td class="number-cell"><?=document_number($subject['class_max'])?></td><td class="comment-cell"><?=e($subject['comment'] ?: '')?></td></tr><?php endforeach?></tbody><tfoot><tr><th colspan="2">Moyenne générale</th><td class="number-cell student-average"><?=document_number($data['student_average'])?></td><td class="number-cell"><?=document_number($data['class_min'])?></td><td class="number-cell"><?=document_number($data['class_average'])?></td><td class="number-cell"><?=document_number($data['class_max'])?></td><td></td></tr></tfoot></table><section class="council-summary <?=empty($council['mention']) && empty($council['decision_text']) ? 'without-council-elements' : ''?>"><div><small>Appréciation générale</small><p><?=e($council['general_comment'] ?? 'Non renseignée')?></p></div><?php if (!empty($council['mention']) || !empty($council['decision_text'])):?><div class="council-elements"><?php if (!empty($council['mention'])):?><span><small>Mention</small><strong><?=e($council['mention'])?></strong></span><?php endif?><?php if (!empty($council['decision_text'])):?><span><small>Décision du conseil</small><strong><?=e($council['decision_text'])?></strong></span><?php endif?></div><?php endif?></section><div class="direction-visa<?= $density === '' ? ' visa-at-page-bottom' : '' ?>">Visa de la direction</div><footer>Document édité le <?=date('d/m/Y à H:i')?> · lgs-ecsc</footer></article><?php
+    ?><article class="school-document bulletin-document <?=$density?> <?=$batch ? 'batch-document' : ''?>"><?php render_document_header('Bulletin scolaire', $period['name'] . ' · ' . $student['year_name'], $student)?><table class="bulletin-table"><thead><tr><th>Matière / enseignant</th><th>Coef.</th><th>Moy.<br>élève</th><th>Min.<br>classe</th><th>Moy.<br>classe</th><th>Max.<br>classe</th><th>Appréciation</th></tr></thead><tbody><?php foreach ($sections as $section): ?>
+        <?php $group = $section['group']; ?>
+        <?php if ($group): ?><tr class="bulletin-group-heading"><th colspan="7" scope="row"><?= e($group['name']) ?></th></tr><?php endif; ?>
+        <?php foreach ($section['subjects'] as $rowIndex => $subject): ?>
+            <tr>
+                <td><strong><?= e($subject['subject']) ?></strong><small><?= e($subject['teachers'] ?: 'Enseignant non renseigné') ?></small></td>
+                <td class="number-cell"><?= number_format((float) $subject['assignment_coefficient'], 0, ',', ' ') ?></td>
+                <td class="number-cell student-average"><?= document_number($subject['average'] !== null ? (float) $subject['average'] : null) ?></td>
+                <td class="number-cell"><?= document_number($subject['class_min']) ?></td>
+                <td class="number-cell"><?= document_number($subject['class_average']) ?></td>
+                <td class="number-cell"><?= document_number($subject['class_max']) ?></td>
+                <?php if ($group === null): ?>
+                    <td class="comment-cell"><?= e($subject['comment'] ?? '') ?></td>
+                <?php elseif ($rowIndex === 0): ?>
+                    <td class="comment-cell bulletin-group-comment" rowspan="<?= count($section['subjects']) ?>"><?= e($group['comment'] ?? '') ?></td>
+                <?php endif; ?>
+            </tr>
+        <?php endforeach; ?>
+    <?php endforeach; ?></tbody><tfoot><tr><th colspan="2">Moyenne générale</th><td class="number-cell student-average"><?=document_number($data['student_average'])?></td><td class="number-cell"><?=document_number($data['class_min'])?></td><td class="number-cell"><?=document_number($data['class_average'])?></td><td class="number-cell"><?=document_number($data['class_max'])?></td><td></td></tr></tfoot></table><section class="council-summary <?=empty($council['mention']) && empty($council['decision_text']) ? 'without-council-elements' : ''?>"><div><small>Appréciation générale</small><p><?=e($council['general_comment'] ?? 'Non renseignée')?></p></div><?php if (!empty($council['mention']) || !empty($council['decision_text'])):?><div class="council-elements"><?php if (!empty($council['mention'])):?><span><small>Mention</small><strong><?=e($council['mention'])?></strong></span><?php endif?><?php if (!empty($council['decision_text'])):?><span><small>Décision du conseil</small><strong><?=e($council['decision_text'])?></strong></span><?php endif?></div><?php endif?></section><div class="direction-visa<?= $density === '' ? ' visa-at-page-bottom' : '' ?>">Visa de la direction</div><footer>Document édité le <?=date('d/m/Y à H:i')?> · lgs-ecsc</footer></article><?php
 }
 
 function render_bulletin_page(): never
@@ -104,7 +146,7 @@ function render_bulletin_page(): never
         http_response_code(404);
         exit('Bulletin introuvable');
     }
-    ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bulletin — <?=e($student['last_name'])?></title><link rel="stylesheet" href="assets/app.css?v=71"><link rel="stylesheet" href="assets/branding.css?v=86"></head><body class="document-body"><div class="print-actions"><a class="button secondary" href="javascript:history.back()">Retour</a><a class="button" href="?page=bulletin-pdf&amp;student_id=<?=$studentId?>&amp;class_id=<?=$classId?>&amp;period_id=<?=$periodId?>">Télécharger le PDF</a></div><?php render_bulletin_article($student, $period, $classId)?></body></html><?php exit;
+    ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bulletin — <?=e($student['last_name'])?></title><link rel="stylesheet" href="assets/app.css?v=71"><link rel="stylesheet" href="assets/branding.css?v=88"></head><body class="document-body"><div class="print-actions"><a class="button secondary" href="javascript:history.back()">Retour</a><a class="button" href="?page=bulletin-pdf&amp;student_id=<?=$studentId?>&amp;class_id=<?=$classId?>&amp;period_id=<?=$periodId?>">Télécharger le PDF</a></div><?php render_bulletin_article($student, $period, $classId)?></body></html><?php exit;
 }
 
 function report_details(int $studentId, int $classId, string $from, string $to): array

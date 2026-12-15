@@ -430,3 +430,9 @@
   .registre .directory-filters .actions { flex-wrap: wrap; }
   .registre .directory-filters .actions > button { width: 100%; }
 }
+
+
+.projector .council-group-comments,
+.privacy .council-group-comments {
+    display: none;
+}

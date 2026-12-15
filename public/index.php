@@ -35,7 +35,7 @@ handle_work_mode_action();
 
 $modules = [
     'csv', 'spreadsheet', 'mailer', 'adults', 'association_rules', 'association',
-    'families', 'document_print', 'pdf_export', 'admin_management',
+    'families', 'bulletin_groups', 'document_print', 'pdf_export', 'admin_management',
     'student_management', 'direction', 'structure', 'accounts',
     'my_students', 'school_life', 'reports', 'grades', 'grade_notebook',
     'dashboard', 'comments', 'documents', 'council', 'settings',
@@ -54,6 +54,7 @@ handle_account_actions();
 handle_school_life_actions();
 handle_grade_actions();
 handle_comment_actions();
+handle_bulletin_group_actions();
 handle_adult_actions();
 handle_association_actions();
 handle_administrative_exchange_actions();

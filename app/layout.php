@@ -77,7 +77,7 @@ function header_html(string $title): void
         <link rel="stylesheet" href="assets/unified-ui.css?v=111">
         <link rel="stylesheet" href="assets/password-toggle.css?v=110">
         <link rel="stylesheet" href="assets/association.css?v=3">
-        <link rel="stylesheet" href="assets/registre.css?v=2" media="screen">
+        <link rel="stylesheet" href="assets/registre.css?v=3" media="screen">
     </head>
     <body class="registre">
     <a class="workspace-skip" href="#workspace-main">Aller au contenu</a>

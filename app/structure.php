@@ -26,11 +26,14 @@ function render_structure_page(): never
         'classes' => ['Classes', ['page' => 'structure', 'section' => 'classes']],
         'groups' => ['Groupes', ['page' => 'structure', 'section' => 'groups']],
         'subjects' => ['Matières', ['page' => 'structure', 'section' => 'subjects']],
+        'bulletin-groups' => ['Groupes de matières · primaire', ['page' => 'structure', 'section' => 'bulletin-groups']],
         'assignments' => ['Affectations', ['page' => 'structure', 'section' => 'assignments']],
     ], $section); ?>
     <?php if ($section === 'years'):?>
       <?php if (is_admin()):?><form class="panel" method="post"><div class="panel-head"><div><p class="eyebrow">Référence de l’établissement</p><h2>Année scolaire active</h2><p class="muted">Elle détermine les niveaux, affectations et carnets de notes proposés.</p></div><button>Définir comme active</button></div><input type="hidden" name="_token" value="<?=csrf()?>"><input type="hidden" name="action" value="set_active_year"><label>Année active<select required name="year_id"><?php foreach ($years as $year):?><option value="<?=$year['id']?>" <?=$year['active'] ? 'selected' : ''?>><?=e($year['name'])?></option><?php endforeach?></select></label></form><?php endif?>
       <?php render_school_years_section($years, $periods, $subperiods);?>
+    <?php elseif ($section === 'bulletin-groups'): ?>
+      <?php render_bulletin_groups_section($classes, $selectedClassId); ?>
     <?php elseif ($section === 'classes'):?>
       <?php render_levels_section_with_stage($classes, $years, $principals);?>
     <?php elseif ($section === 'classes_legacy'):?>
