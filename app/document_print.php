@@ -104,7 +104,7 @@ function render_bulletin_page(): never
         http_response_code(404);
         exit('Bulletin introuvable');
     }
-    ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bulletin — <?=e($student['last_name'])?></title><link rel="stylesheet" href="assets/app.css?v=71"><link rel="stylesheet" href="assets/branding.css?v=85"></head><body class="document-body"><div class="print-actions"><a class="button secondary" href="javascript:history.back()">Retour</a><a class="button" href="?page=bulletin-pdf&amp;student_id=<?=$studentId?>&amp;class_id=<?=$classId?>&amp;period_id=<?=$periodId?>">Télécharger le PDF</a></div><?php render_bulletin_article($student, $period, $classId)?></body></html><?php exit;
+    ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bulletin — <?=e($student['last_name'])?></title><link rel="stylesheet" href="assets/app.css?v=71"><link rel="stylesheet" href="assets/branding.css?v=86"></head><body class="document-body"><div class="print-actions"><a class="button secondary" href="javascript:history.back()">Retour</a><a class="button" href="?page=bulletin-pdf&amp;student_id=<?=$studentId?>&amp;class_id=<?=$classId?>&amp;period_id=<?=$periodId?>">Télécharger le PDF</a></div><?php render_bulletin_article($student, $period, $classId)?></body></html><?php exit;
 }
 
 function report_details(int $studentId, int $classId, string $from, string $to): array

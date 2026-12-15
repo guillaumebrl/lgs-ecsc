@@ -31,7 +31,7 @@
 
 .bulletin-document .direction-visa {
   width: 44mm;
-  min-height: 12mm;
+  min-height: 22mm;
   margin: 2mm 0 0 auto;
   padding: 1.5mm;
   border: 1px solid #2a5f91;
@@ -41,7 +41,7 @@
 }
 
 @media print {
-  .visa-at-page-bottom {
+  .bulletin-document .visa-at-page-bottom {
     position: absolute;
     right: 0;
     bottom: 5mm;
