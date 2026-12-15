@@ -77,7 +77,7 @@ function header_html(string $title): void
         <link rel="stylesheet" href="assets/unified-ui.css?v=111">
         <link rel="stylesheet" href="assets/password-toggle.css?v=110">
         <link rel="stylesheet" href="assets/association.css?v=3">
-        <link rel="stylesheet" href="assets/registre.css?v=3" media="screen">
+        <link rel="stylesheet" href="assets/registre.css?v=4" media="screen">
     </head>
     <body class="registre">
     <a class="workspace-skip" href="#workspace-main">Aller au contenu</a>
@@ -136,7 +136,7 @@ function footer_html(): void
     ?>
         <footer>lgs-ecsc · gestion scolaire sécurisée</footer>
     </main>
-    <script src="assets/app.js?v=109"></script>
+    <script src="assets/app.js?v=110"></script>
     <script src="assets/association.js?v=3"></script>
     </body>
     </html>

@@ -432,7 +432,14 @@
 }
 
 
-.projector .council-group-comments,
-.privacy .council-group-comments {
-    display: none;
-}
+.council-group-projection { display: none; }
+.projector .council-group-projection { display: block; }
+.projector .council-group-editor,
+.projector .council-group-editor + .character-count,
+.privacy .council-subject-table { display: none; }
+
+.council-subject-table .council-subject-group th,
+.council-subject-table .council-group-cell { background: var(--register-blue-pale); }
+.council-group-cell { min-width: 13rem; }
+.council-subject-table tbody th { background: var(--register-paper); }
+#bulletin-layout input[type="number"] { max-width: 8rem; }

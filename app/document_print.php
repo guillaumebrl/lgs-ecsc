@@ -33,7 +33,7 @@ function render_document_header(string $title, string $subtitle, array $student)
 
 function bulletin_data(int $studentId, int $classId, int $periodId): array
 {
-    $summary = rows("SELECT co.id course_id,co.subject_id,s.name subject,co.assignment_coefficient,co.display_order,GROUP_CONCAT(DISTINCT u.name ORDER BY u.name SEPARATOR ', ') teachers,ROUND(SUM((g.score/a.scale*20)*a.coefficient)/NULLIF(SUM(a.coefficient),0),2) average,MAX(sc.comment) comment FROM courses co JOIN subjects s ON s.id=co.subject_id LEFT JOIN course_teachers ct ON ct.course_id=co.id LEFT JOIN users u ON u.id=ct.user_id LEFT JOIN assessments a ON a.course_id=co.id AND a.period_id=? LEFT JOIN grades g ON g.assessment_id=a.id AND g.student_id=? AND g.special_status IS NULL LEFT JOIN subject_comments sc ON sc.course_id=co.id AND sc.period_id=? AND sc.student_id=? WHERE co.class_id=? AND (co.class_group_id IS NULL OR EXISTS(SELECT 1 FROM group_students gs WHERE gs.group_id=co.class_group_id AND gs.student_id=?)) GROUP BY co.id,co.subject_id,s.name,co.assignment_coefficient,co.display_order ORDER BY co.display_order,s.name", [$periodId, $studentId, $periodId, $studentId, $classId, $studentId]);
+    $summary = rows("SELECT co.id course_id,co.subject_id,s.name subject,co.assignment_coefficient,co.display_order,GROUP_CONCAT(DISTINCT u.name ORDER BY u.name SEPARATOR ', ') teachers,ROUND(SUM((g.score/a.scale*20)*a.coefficient)/NULLIF(SUM(a.coefficient),0),2) average,MAX(sc.comment) comment FROM courses co JOIN subjects s ON s.id=co.subject_id LEFT JOIN course_teachers ct ON ct.course_id=co.id LEFT JOIN users u ON u.id=ct.user_id LEFT JOIN assessments a ON a.course_id=co.id AND a.period_id=? LEFT JOIN grades g ON g.assessment_id=a.id AND g.student_id=? AND g.special_status IS NULL LEFT JOIN subject_comments sc ON sc.course_id=co.id AND sc.period_id=? AND sc.student_id=? WHERE co.class_id=? AND (co.class_group_id IS NULL OR EXISTS(SELECT 1 FROM group_students gs WHERE gs.group_id=co.class_group_id AND gs.student_id=?)) GROUP BY co.id,co.subject_id,s.name,co.assignment_coefficient,co.display_order ORDER BY co.display_order,s.name,co.id", [$periodId, $studentId, $periodId, $studentId, $classId, $studentId]);
     $classAverages = rows('SELECT co.id course_id,co.assignment_coefficient,g.student_id,ROUND(SUM((g.score/a.scale*20)*a.coefficient)/NULLIF(SUM(a.coefficient),0),2) average FROM courses co JOIN assessments a ON a.course_id=co.id AND a.period_id=? JOIN grades g ON g.assessment_id=a.id AND g.special_status IS NULL JOIN enrollments e ON e.student_id=g.student_id AND e.class_id=co.class_id WHERE co.class_id=? AND (co.class_group_id IS NULL OR EXISTS(SELECT 1 FROM group_students gs WHERE gs.group_id=co.class_group_id AND gs.student_id=g.student_id)) GROUP BY co.id,co.assignment_coefficient,g.student_id', [$periodId, $classId]);
     $byCourse = [];
     $byStudent = [];
@@ -75,29 +75,12 @@ function document_grade_number(float|string|null $value): string
     return rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
 }
 
-function bulletin_subject_sections(array $subjects, array $members): array
-{
-    $groupsBySubject = array_column($members, null, 'subject_id');
-    $sections = [];
-    foreach ($subjects as $subject) {
-        $group = $groupsBySubject[$subject['subject_id']] ?? null;
-        if ($group === null) {
-            $sections[] = ['group' => null, 'subjects' => [$subject]];
-            continue;
-        }
-        $key = 'group-' . $group['id'];
-        $sections[$key]['group'] = $group;
-        $sections[$key]['subjects'][] = $subject;
-    }
-    return array_values($sections);
-}
-
 function render_bulletin_article(array $student, array $period, int $classId, bool $batch = false): void
 {
     $data = bulletin_data((int) $student['id'], $classId, (int) $period['id']);
     $council = one('SELECT * FROM councils WHERE student_id=? AND class_id=? AND period_id=?', [$student['id'], $classId, $period['id']]);
     $members = bulletin_group_members($classId, (int) $student['id'], (int) $period['id']);
-    $sections = bulletin_subject_sections($data['summary'], $members);
+    $sections = bulletin_layout_sections($data['summary'], $members, bulletin_layout_positions($classId));
     $commentLength = mb_strlen((string) ($council['general_comment'] ?? ''));
     $subjectCount = count($data['summary']);
     foreach ($sections as $section) {

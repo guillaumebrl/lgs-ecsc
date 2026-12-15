@@ -176,16 +176,19 @@ function handle_admin_management_actions(): void
                 $pdo->prepare('INSERT INTO class_groups(class_id,name) VALUES(?,?)')->execute([$map[(int) $group['class_id']], $group['name']]);
                 $groupMap[(int) $group['id']] = (int) $pdo->lastInsertId();
             }
+            $assignmentMap = [];
             $oldAssignments = rows('SELECT * FROM courses WHERE class_id IN (SELECT id FROM classes WHERE school_year_id=?)', [$sourceYear]);
             foreach ($oldAssignments as $old) {
                 $newGroup = $old['class_group_id'] ? ($groupMap[(int) $old['class_group_id']] ?? null) : null;
                 $pdo->prepare('INSERT INTO courses(class_id,subject_id,group_name,class_group_id,assignment_coefficient,display_order) VALUES(?,?,NULL,?,?,?)')->execute([$map[(int) $old['class_id']], $old['subject_id'], $newGroup, $old['assignment_coefficient'], $old['display_order']]);
                 $newAssignment = (int) $pdo->lastInsertId();
+                $assignmentMap[(int) $old['id']] = $newAssignment;
                 $staff = rows('SELECT * FROM course_teachers WHERE course_id=?', [$old['id']]);
                 foreach ($staff as $member) {
                     $pdo->prepare('INSERT INTO course_teachers(course_id,user_id,assignment_role,can_edit_shared) VALUES(?,?,?,?)')->execute([$newAssignment, $member['user_id'], $member['assignment_role'], $member['can_edit_shared']]);
                 }
             }
+            copy_primary_bulletin_layouts($map, $assignmentMap);
             $pdo->commit();
             flash('Nouvelle année préparée, élèves promus et affectations recopiées.');
         } catch (Throwable $e) {

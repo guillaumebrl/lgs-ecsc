@@ -184,34 +184,38 @@ function handle_council_action(string $action): never
         exit('Accès interdit');
     }
     $url = 'index.php?page=council&class_id=' . $classId . '&period_id=' . $periodId . '&student_id=' . $studentId;
-    $validating = in_array($action, ['validate_council', 'validate_council_next'], true);
-    if ($action === 'save_council' || $validating) {
-        $existing = one('SELECT * FROM councils WHERE student_id=? AND class_id=? AND period_id=?', [$studentId, $classId, $periodId]);
-        if ($existing && $existing['validated_at'] && !is_admin()) {
-            flash('Ce bulletin est verrouillé.', 'error');
-            redirect($url);
+    $destination = transaction(function () use ($action, $classId, $studentId, $periodId, $url): string {
+        lock_bulletin_level($classId);
+        $validating = in_array($action, ['validate_council', 'validate_council_next'], true);
+        if ($action === 'save_council' || $validating) {
+            $existing = one('SELECT * FROM councils WHERE student_id=? AND class_id=? AND period_id=?', [$studentId, $classId, $periodId]);
+            if ($existing && $existing['validated_at'] && !is_admin()) {
+                flash('Ce bulletin est verrouillé.', 'error');
+                return $url;
+            }
+            $comment = trim(post_string('general_comment'));
+            if (mb_strlen($comment) > 500 && $comment !== trim((string) ($existing['general_comment'] ?? ''))) {
+                flash('L’appréciation générale dépasse 500 caractères.', 'error');
+                return $url;
+            }
+            db()->prepare('INSERT INTO councils(student_id,class_id,period_id,general_comment,mention,decision_text) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE general_comment=VALUES(general_comment),mention=VALUES(mention),decision_text=VALUES(decision_text)')->execute([$studentId, $classId, $periodId, $comment, post_string('mention'), post_string('decision_text')]);
+            audit('update', 'council', $studentId, $existing, $_POST);
+            if (!$validating) {
+                flash('Décision enregistrée.');
+                return $url;
+            }
+            db()->prepare('INSERT INTO councils(validated_by,student_id,class_id,period_id,validated_at) VALUES(?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE validated_at=NOW(),validated_by=VALUES(validated_by)')->execute([user()['id'], $studentId, $classId, $periodId]);
+            audit('validate', 'council', $studentId);
+            flash('Bulletin validé. Il peut être déverrouillé si une correction est nécessaire.');
+            if ($action === 'validate_council_next' && (int) ($_POST['next_student_id'] ?? 0) > 0) {
+                return 'index.php?page=council&class_id=' . $classId . '&period_id=' . $periodId . '&student_id=' . (int) $_POST['next_student_id'];
+            }
+        } else {
+            db()->prepare('UPDATE councils SET validated_at=NULL,validated_by=NULL WHERE student_id=? AND class_id=? AND period_id=?')->execute([$studentId, $classId, $periodId]);
+            audit('unlock', 'council', $studentId, null, ['class_id' => $classId, 'period_id' => $periodId]);
+            flash('Bulletin déverrouillé pour correction.');
         }
-        $comment = trim(post_string('general_comment'));
-        if (mb_strlen($comment) > 500 && $comment !== trim((string) ($existing['general_comment'] ?? ''))) {
-            flash('L’appréciation générale dépasse 500 caractères.', 'error');
-            redirect($url);
-        }
-        db()->prepare('INSERT INTO councils(student_id,class_id,period_id,general_comment,mention,decision_text) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE general_comment=VALUES(general_comment),mention=VALUES(mention),decision_text=VALUES(decision_text)')->execute([$studentId, $classId, $periodId, $comment, post_string('mention'), post_string('decision_text')]);
-        audit('update', 'council', $studentId, $existing, $_POST);
-        if (!$validating) {
-            flash('Décision enregistrée.');
-            redirect($url);
-        }
-        db()->prepare('INSERT INTO councils(validated_by,student_id,class_id,period_id,validated_at) VALUES(?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE validated_at=NOW(),validated_by=VALUES(validated_by)')->execute([user()['id'], $studentId, $classId, $periodId]);
-        audit('validate', 'council', $studentId);
-        flash('Bulletin validé. Il peut être déverrouillé si une correction est nécessaire.');
-        if ($action === 'validate_council_next' && (int) ($_POST['next_student_id'] ?? 0) > 0) {
-            redirect('index.php?page=council&class_id=' . $classId . '&period_id=' . $periodId . '&student_id=' . (int) $_POST['next_student_id']);
-        }
-    } else {
-        db()->prepare('UPDATE councils SET validated_at=NULL,validated_by=NULL WHERE student_id=? AND class_id=? AND period_id=?')->execute([$studentId, $classId, $periodId]);
-        audit('unlock', 'council', $studentId, null, ['class_id' => $classId, 'period_id' => $periodId]);
-        flash('Bulletin déverrouillé pour correction.');
-    }
-    redirect($url);
+        return $url;
+    });
+    redirect($destination);
 }

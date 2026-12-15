@@ -6,29 +6,34 @@ document.querySelectorAll('[data-auto-submit]').forEach(control => {
   control.addEventListener('change', () => control.form?.requestSubmit());
 });
 
-document.querySelectorAll('[data-dirty-guard]').forEach(form => {
-  let dirty = false;
-  form.addEventListener('input', () => {
-    dirty = true;
-    const state = form.querySelector('.save-state');
-    if (state) state.textContent = 'Modifications non enregistrées';
+const dirtyForms = new Set();
+const bindEditableFields = root => {
+  root.querySelectorAll('[data-dirty-guard]').forEach(form => {
+    form.addEventListener('submit', () => dirtyForms.delete(form));
   });
-  form.addEventListener('submit', () => { dirty = false; });
-  window.addEventListener('beforeunload', event => {
-    if (!dirty) return;
-    event.preventDefault();
-    event.returnValue = '';
+  root.querySelectorAll('[data-character-count]').forEach(field => {
+    const counter = document.createElement('small');
+    counter.className = 'character-count';
+    const update = () => { counter.textContent = `${field.value.length} / ${field.maxLength}`; };
+    field.insertAdjacentElement('afterend', counter);
+    field.addEventListener('input', update);
+    update();
   });
+};
+document.addEventListener('input', event => {
+  const form = event.target.form;
+  if (!form?.matches('[data-dirty-guard]')) return;
+  dirtyForms.add(form);
+  const state = form.querySelector('.save-state')
+    ?? document.querySelector('#bulletin-group-comments .save-state');
+  if (state) state.textContent = 'Modifications non enregistrées';
 });
-
-document.querySelectorAll('[data-character-count]').forEach(field => {
-  const counter = document.createElement('small');
-  counter.className = 'character-count';
-  const update = () => { counter.textContent = `${field.value.length} / ${field.maxLength}`; };
-  field.insertAdjacentElement('afterend', counter);
-  field.addEventListener('input', update);
-  update();
+window.addEventListener('beforeunload', event => {
+  if (!dirtyForms.size) return;
+  event.preventDefault();
+  event.returnValue = '';
 });
+bindEditableFields(document);
 
 document.querySelector('[data-check-all]')?.addEventListener('change', event => {
   document.querySelectorAll('[data-row-check]').forEach(checkbox => { checkbox.checked = event.target.checked; });
@@ -173,9 +178,22 @@ const updateProjectorState = active => {
   if (active) url.searchParams.set('projector','1'); else url.searchParams.delete('projector');
   history.replaceState({},'',url);
 };
+const confirmCouncilNavigation = () => {
+  if (!dirtyForms.size) return true;
+  return window.confirm('Des appréciations ou des décisions sont en cours de saisie. Quitter cet élève sans les enregistrer ?');
+};
+const replaceCouncilMain = nextMain => {
+  document.querySelector('.main').innerHTML = nextMain.innerHTML;
+  dirtyForms.clear();
+  bindEditableFields(document.querySelector('.main'));
+};
 const loadCouncilSelection = async (changedSelect, resetDependents = false) => {
   const form = changedSelect.form;
   if (!form) return;
+  if (!confirmCouncilNavigation()) {
+    changedSelect.value = changedSelect.dataset.previousValue;
+    return;
+  }
   const projectorActive = document.body.classList.contains('projector');
   const params = new URLSearchParams(new FormData(form));
   if (resetDependents) { params.delete('period_id'); params.delete('student_id'); }
@@ -187,7 +205,7 @@ const loadCouncilSelection = async (changedSelect, resetDependents = false) => {
     const nextDocument = new DOMParser().parseFromString(await response.text(),'text/html');
     const nextMain = nextDocument.querySelector('.main');
     if (!nextMain) throw new Error('Contenu introuvable');
-    document.querySelector('.main').innerHTML = nextMain.innerHTML;
+    replaceCouncilMain(nextMain);
     history.replaceState({},'',url);
     updateProjectorState(projectorActive);
     bindCouncilControls();
@@ -199,6 +217,9 @@ const bindCouncilControls = () => {
     const active = !document.body.classList.contains('projector');
     updateProjectorState(active);
     try { if (active) await document.documentElement.requestFullscreen?.(); else if (document.fullscreenElement) await document.exitFullscreen?.(); } catch (_) {}
+  });
+  document.querySelectorAll('[data-council-class], [data-council-period], [data-council-student]').forEach(select => {
+    select.dataset.previousValue = select.value;
   });
   document.querySelector('[data-council-class]')?.addEventListener('change', event => loadCouncilSelection(event.target,true));
   document.querySelector('[data-council-period]')?.addEventListener('change', event => loadCouncilSelection(event.target));
@@ -224,7 +245,7 @@ const bindCouncilControls = () => {
       const nextDocument = new DOMParser().parseFromString(await response.text(),'text/html');
       const nextMain = nextDocument.querySelector('.main');
       if (!nextMain) throw new Error('Contenu introuvable');
-      document.querySelector('.main').innerHTML = nextMain.innerHTML;
+      replaceCouncilMain(nextMain);
       updateProjectorState(true);
       bindCouncilControls();
     } catch (_) {
@@ -232,9 +253,19 @@ const bindCouncilControls = () => {
       alert('L’enregistrement n’a pas abouti. Vérifiez votre connexion puis réessayez.');
     }
   });
-  document.querySelector('[data-privacy]')?.addEventListener('click', event => {
-    document.body.classList.toggle('privacy'); event.target.textContent=document.body.classList.contains('privacy')?'Afficher les données':'Masquer les données';
-  });
+  const privacyButton = document.querySelector('[data-privacy]');
+  if (privacyButton) {
+    const updatePrivacyButton = () => {
+      const active = document.body.classList.contains('privacy');
+      privacyButton.textContent = active ? 'Afficher les données' : 'Masquer les données';
+      privacyButton.setAttribute('aria-pressed', String(active));
+    };
+    updatePrivacyButton();
+    privacyButton.addEventListener('click', () => {
+      document.body.classList.toggle('privacy');
+      updatePrivacyButton();
+    });
+  }
 };
 updateProjectorState(new URLSearchParams(location.search).get('projector') === '1');
 bindCouncilControls();
