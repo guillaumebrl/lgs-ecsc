@@ -41,7 +41,7 @@
 }
 
 @media print {
-  .bulletin-document:not(.dense-document):not(.very-dense-document):not(.maximum-density-document):not(.extreme-density-document) .direction-visa {
+  .visa-at-page-bottom {
     position: absolute;
     right: 0;
     bottom: 5mm;
